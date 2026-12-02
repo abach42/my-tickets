@@ -7,7 +7,6 @@ from typing import override
 from mytrello.cli.arguments import CliArgument, Flag, Option, Positional
 from mytrello.cli.command import CliCommand
 from mytrello.cli.listing import (
-    CardFilter,
     card_lines,
     lane_heading,
     task_line,
@@ -16,6 +15,7 @@ from mytrello.cli.listing import (
 from mytrello.cli.session import Session
 from mytrello.core.board import Board
 from mytrello.core.registry import Arguments
+from mytrello.domain.card_filter import CardFilter
 from mytrello.domain.lane import Lane
 from mytrello.domain.worklog import TaskState
 

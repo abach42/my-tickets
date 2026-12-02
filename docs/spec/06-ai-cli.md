@@ -37,6 +37,7 @@ mt lane "In Progress"          # lane meaning + its cards
 mt tasks                       # all open AI tasks: card id, entry no, first line of the task
   K7Q2 2 Find where the cookie expiry is set and propose a fix.
 mt check                       # problems: unparsable files, duplicates, undefined labels
+mt ui                          # not a read command: opens the board in the TUI (human surface, 05)
 ```
 
 Cards are listed in display order (urgent first, then rank; `Done`: newest first, last 20 unless `--all`).

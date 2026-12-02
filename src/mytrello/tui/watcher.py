@@ -1,0 +1,67 @@
+"""File watching: the board view reloads when files change on disk (Observer)."""
+
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Protocol
+
+from mytrello.storage.layout import TOOL_DIRECTORY
+
+type Stamp = tuple[str, int, int]
+
+
+class ChangeListener(Protocol):
+    """Observer: reacts to changed board files."""
+
+    def on_board_changed(self) -> None:
+        """Handle changed files."""
+        ...
+
+
+class BoardWatcher:
+    """Observer subject: polls the board directory and publishes changes.
+
+    Polling keeps the tool free of native file-system hooks; a board has few
+    files, so one scan per second is cheap.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self._root = root
+        self._listeners: list[ChangeListener] = []
+        self._last = fingerprint(root)
+
+    def subscribe(self, listener: ChangeListener) -> None:
+        """Register a listener."""
+        self._listeners.append(listener)
+
+    def poll(self) -> None:
+        """Scan the board; tell every listener if anything changed since last time."""
+        current = fingerprint(self._root)
+        if current == self._last:
+            return
+        self._last = current
+        for listener in self._listeners:
+            listener.on_board_changed()
+
+
+def fingerprint(root: Path) -> frozenset[Stamp]:
+    """Path, modification time and size of every board file and directory."""
+    return frozenset(_stamps(root))
+
+
+def _stamps(root: Path) -> Iterator[Stamp]:
+    for path in root.rglob("*"):
+        relative = path.relative_to(root)
+        if TOOL_DIRECTORY in relative.parts:
+            continue
+        stamp = _stamp(path, str(relative))
+        if stamp is None:
+            continue
+        yield stamp
+
+
+def _stamp(path: Path, name: str) -> Stamp | None:
+    try:
+        status = path.stat()
+    except FileNotFoundError:
+        return None
+    return name, status.st_mtime_ns, status.st_size

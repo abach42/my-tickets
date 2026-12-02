@@ -21,6 +21,7 @@ from mytrello.cli.session import (
     TextProblemReport,
     resolve_actor,
 )
+from mytrello.cli.ui_command import UiCommand, launch_ui
 from mytrello.core.catalog import build_registry
 from mytrello.domain.errors import MytrelloError
 from mytrello.wiring import Ports
@@ -48,7 +49,11 @@ def run(argv: Sequence[str], console: Console, ports: Ports) -> int:
 
 def cli_commands() -> list[CliCommand]:
     """All subcommands: read commands, registry commands, then `help`."""
-    commands = [*read_commands(), *registry_commands(build_registry())]
+    commands = [
+        *read_commands(),
+        *registry_commands(build_registry()),
+        UiCommand(launch_ui),
+    ]
     return [*commands, HelpCommand(commands)]
 
 

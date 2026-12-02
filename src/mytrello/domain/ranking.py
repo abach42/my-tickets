@@ -11,6 +11,7 @@ from mytrello.domain.lane import DONE
 from mytrello.domain.names import name_key
 
 RANK_STEP = 1000
+RECENT_LIMIT = 20
 MIN_GAP = 2
 type Neighbours = tuple[int | None, int | None]
 
@@ -58,6 +59,13 @@ def ordering_for(lane: str) -> CardOrdering:
 def is_rank_ordered(lane: str) -> bool:
     """Whether manual order applies in the lane (`Done` is ordered by date)."""
     return name_key(lane) not in ORDERINGS
+
+
+def recent_cards(lane: str, cards: Sequence[Card]) -> list[Card]:
+    """Cards a lane shows: all, but only the newest 20 in `Done` (D-20)."""
+    if is_rank_ordered(lane):
+        return list(cards)
+    return list(cards[:RECENT_LIMIT])
 
 
 def bottom_rank(ranks: Sequence[int]) -> int:

@@ -1,15 +1,12 @@
 """Plain-text formats of `mt` (06 §6.1, §6.2): one record per line, no padding."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 
 from mytrello.domain.card import Card
 from mytrello.domain.lane import Lane
-from mytrello.domain.names import name_key
-from mytrello.domain.ranking import is_rank_ordered
+from mytrello.domain.ranking import RECENT_LIMIT, is_rank_ordered
 from mytrello.domain.worklog import Entry
 
-RECENT_LIMIT = 20
 UNKNOWN_ID = "????"
 URGENT_MARK = "!"
 SEPARATOR = " | "
@@ -69,19 +66,3 @@ def task_line(card: Card, task: Entry) -> str:
 def text_lines(text: str) -> list[str]:
     """A free text as lines; nothing for an empty text."""
     return text.splitlines()
-
-
-@dataclass(frozen=True)
-class CardFilter:
-    """Which cards `mt board` lists: all, one label, or only urgent ones."""
-
-    label: str | None = None
-    is_urgent_only: bool = False
-
-    def accepts(self, card: Card) -> bool:
-        """Whether the card passes the filter."""
-        if self.is_urgent_only and not card.is_urgent:
-            return False
-        if self.label is None:
-            return True
-        return name_key(self.label) in {name_key(label) for label in card.labels}

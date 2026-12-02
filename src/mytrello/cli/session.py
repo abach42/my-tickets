@@ -94,12 +94,15 @@ class Session:
         """Who acts in this call."""
         return self._options.actor
 
-    def board(self) -> Board:
-        """The board this call works on (01 §1.7), read fresh from disk."""
-        root = locate_board(
+    def root(self) -> Path:
+        """Root directory of the board this call works on (01 §1.7)."""
+        return locate_board(
             self._options.board, self._console.environment, self._console.cwd
         )
-        return self._listened(open_board(root, self._ports))
+
+    def board(self) -> Board:
+        """The board this call works on, read fresh from disk."""
+        return self._listened(open_board(self.root(), self._ports))
 
     def run(self, command: str, arguments: Arguments) -> None:
         """Run a registry command on the board as the acting actor."""

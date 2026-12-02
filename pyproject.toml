@@ -6,6 +6,7 @@ readme = "docs/spec/README.md"
 requires-python = ">=3.12"
 dependencies = [
     "ruamel.yaml>=0.18",
+    "textual[syntax]>=8.2",
 ]
 
 [project.scripts]
@@ -22,12 +23,15 @@ packages = ["src/mytrello"]
 dev = [
     "mypy>=1.13",
     "pytest>=8.3",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.8",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 88

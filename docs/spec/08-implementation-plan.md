@@ -43,7 +43,7 @@ is needed. Each phase ends with running, tested code and an updated status table
 |-------|--------|------|-------|
 | 1 | done | 2026-12-02 | Core, storage, registry, `check`; 274 tests; ruff, mypy --strict, AST rule test green. D-38–D-43. |
 | 2 | done | 2026-12-02 | CLI `mt` generated from the registry; 340 tests; ruff, mypy --strict, AST rule test green. D-44, D-45. |
-| 3 | not started | | |
+| 3 | done | 2026-12-02 | TUI board view `mt ui` (Textual); 469 tests incl. pilot tests at 110 columns; ruff, mypy --strict, AST rule test green. D-46–D-48. |
 | 4 | not started | | |
 | 5a | not started | | |
 | 5b | not started | | |
@@ -152,3 +152,57 @@ in-process through `tests/mt_runner.py` (`Mt` runner: in-memory streams, fixed c
 - `check` exits 0 even when it reports problems (06 does not ask for a failing code).
 - A word that is exactly `--ai` or `--board` is always taken as the global option, even as a note
   text; such a text has to come from stdin (`-`).
+
+### After phase 3
+
+**Running it.** `python -m uv run mt ui` (board located like every `mt` call). New dependencies:
+`textual[syntax]` (Markdown highlighting in the editor) and, for tests, `pytest-asyncio`
+(`asyncio_mode = "auto"`). Pilot tests drive the app through `tests/ui_driver.py` (`running_ui(root)`
+→ `Ui.press/type/lines/status`); never await workers there — an action waits inside its worker for
+its overlay.
+
+**Module layout** (`src/mytrello/tui/`):
+
+| Module | Content |
+|--------|---------|
+| `app.py` | Composition root of `mt ui`: `MytrelloApp`, `UiSession`, `ui_session(root, ports, report)`, `run_ui(root)`; CSS; polling timer. |
+| `snapshot.py` | `BoardSnapshot` / `LaneView` (taken from the `Board` facade), `card_key`, `card_reference`. |
+| `view_state.py` | Immutable `ViewState` (selected lane, `Selection` per lane by key + index, `CardFilter`, scroll offsets) and pure transitions (`step_lane`, `step_card`, `focus_card`, `filtered_by`, `shown_cards`). |
+| `layout.py` | `lane_window`: widths per 05 §5.3, collapse, horizontal scrolling following the selection. |
+| `card_render.py`, `board_render.py`, `status_line.py`, `panel.py` | **Pure rendering** to Rich `Text` from snapshot + view state + size (`render_board`, `scrolled`, `render_status`, `render_panel`, `panel_entries`). Phase 5 builds `screen.txt` and ghosts from these. |
+| `actions.py` | `TuiAction` (Command) with `ActionInfo`; `RegistryAction` (collects params, confirms, runs, follows), `ViewAction`, `MenuAction` (`g`), `SwitchAction` (`u`), `LabelToggleAction` (`l`). |
+| `collectors.py`, `request.py`, `prefills.py` | One `ParamCollector` per `ParamKind` (Strategy); `PREFILLS` = start text per command. `entry` has no collector yet. |
+| `board_actions.py` | The board view's action list: view actions, composites, registry commands, panel titles/order/pairs, `CONFIRMED`, `FOLLOWING`. |
+| `view_actions.py` | Open, search, filter, clear filter, AI tasks, reload, quit, command line. |
+| `context.py` | Ports for actions: `Prompts`, `BoardAccess`, `Navigation`, `ActionContext`, `Choice`. |
+| `controller.py` | `BoardController` (snapshot, state, `run` as human → reload → show `check` problems), `CollectedProblems` (the TUI's `ProblemReport`). |
+| `board_screen.py` | `BoardScreen` (keys → actions in workers, arrows → navigation; implements `Navigation` structurally), `BoardCanvas`, `ScreenContext`. |
+| `overlays.py`, `picker.py`, `editor.py`, `prompts.py` | Input, confirm, message, fuzzy picker, Markdown editor; `OverlayPrompts` adapts them to `Prompts` (`push_screen_wait`). |
+| `watcher.py` | `BoardWatcher` (Observer subject, polls a fingerprint; `.mt/` ignored). |
+| `card_screen.py` | **Stub** card view: header, labels, description, worklog count, `Esc`. |
+
+**Other changes.** `CardFilter` moved to `domain/card_filter.py`; the `Done` limit is
+`domain.ranking.RECENT_LIMIT` / `recent_cards`. `Session.root()`; `cli/ui_command.py` (`UiCommand`,
+`launch_ui` imports Textual lazily). *Board: Define label* takes a `name` parameter (D-47).
+
+**For phase 4 (card view).**
+- Replace `CardScreen` by the real card view; build its actions like `board_actions` from
+  `registry.for_screen(Screen.CARD)`. Add an `ENTRY` collector (picker over the card's AI tasks) and the
+  `s` composite (*AI comment state…* over *Close / Reject / Reopen AI task*). `CardScreen` currently
+  gets the `Card` and `BoardSettings`; it will need the controller (or a card controller) to run
+  commands and reload.
+- `SelectedCard` reads `context.board.selected_card()`; on the card screen that must be the open card.
+- `PREFILLS` already has *Card: Edit description*.
+
+**For phase 5 (co-pilot).**
+- `render_board(snapshot, state, area)` + `render_status` + `render_panel` give the full screen text for
+  `screen.txt`; ghosts can be drawn by adding them to the snapshot/state before rendering.
+- The `?`, `Tab`, `Del`, `.`, `z` actions go into `board_actions` (panel shows them only while a
+  co-pilot feature is in use — add a visibility predicate to `ActionInfo`).
+- `BoardWatcher` already ignores `.mt/`; the session bridge can subscribe to it or poll on its own.
+
+**Known gaps / notes.**
+- Mouse clicks on panel entries are not implemented (optional in 05 §5.1).
+- Label colors map to Rich colors in `card_render.LABEL_STYLES`.
+- `Lane: Collapse / expand` on the selected lane shows no change until another lane is selected (the
+  selected lane is always shown expanded, 05 §5.3).

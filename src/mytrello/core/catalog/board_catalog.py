@@ -25,6 +25,7 @@ from mytrello.domain.actor import HUMAN_ONLY
 from mytrello.domain.settings import LabelColor
 
 COLOR = Param("color", ParamKind.CHOICE, "label color", choices=tuple(LabelColor))
+NEW_LABEL = Param("label", ParamKind.NAME, "new label name")
 LABEL_ALIASES = ("labels", "edit labels", "etiketten")
 
 BOARD_COMMANDS = (
@@ -60,7 +61,7 @@ BOARD_COMMANDS = (
         build=lambda arguments: DefineLabel(
             arguments.text("label"), arguments.text("color")
         ),
-        params=(LABEL, COLOR),
+        params=(NEW_LABEL, COLOR),
         screens=BOARD_SCREEN,
         surfaces=TUI_ONLY,
         aliases=LABEL_ALIASES,

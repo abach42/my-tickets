@@ -92,6 +92,13 @@ Windows Terminal with the taskbar on the left → about **110 columns × 95 rows
 - If the lanes do not fit at minimum width, the board **scrolls horizontally, following the selection**.
   Hidden lanes are indicated at the edges: `◀ 2` / `3 ▶`.
 - The command panel adapts its number of columns to the width (3 columns at 110).
+- Details (D-48): a collapsed strip shows the lane name and count vertically; the hidden-lane
+  indicators `◀ n` / `n ▶` sit in the bottom border. After *Move left / right* and *Move to lane…* the
+  selection follows the card; otherwise it stays on its card, or on the same position if the card left
+  the lane. *Search cards* selects the chosen card, or opens it if it is not shown (older `Done` card,
+  filter). *Open AI tasks / questions* opens the chosen card. Deletions ask for confirmation after
+  their parameters are chosen. The board is re-read when a file under the board root changes (polled
+  once per second, `.mt/` ignored).
 
 ## 5.4 Card view
 
@@ -170,8 +177,11 @@ The card in full ("in der Totalen"): everything on one scrollable page, command 
   aliases and description. Enter runs the command.
 - Commands are named in English; aliases include German words (e.g. *Mark done*: done, erledigt, fertig;
   *Ask AI*: ai, ki, frage, comment).
-- Every command in the panel is in the command line and vice versa — both are generated from the
-  command registry ([04-architecture.md](04-architecture.md)).
+- Every command in the panel is in the command line — both are generated from the command registry
+  ([04-architecture.md](04-architecture.md)). The command line additionally lists the registry commands
+  that the panel offers only through a composite key (*Add / Remove label* behind `l`, *Mark / Clear
+  urgent* behind `u`, the four label commands behind `g`) and commands without a shortcut
+  (*Board: Fix duplicate ids*) (D-46).
 
 ## 5.6 Editing text
 
