@@ -1,0 +1,136 @@
+"""The write pipeline every write goes through (09 §9.1, Template Method)."""
+
+from abc import ABC, abstractmethod
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol, final, override
+
+from mytrello.core.cards import CardRepository
+from mytrello.core.events import WriteEvent, WriteNotifier
+from mytrello.core.repository import BoardRepository
+from mytrello.domain.actor import Actor
+from mytrello.domain.card_id import IdGenerator
+from mytrello.domain.checks import Check
+from mytrello.domain.errors import NotAllowedError
+from mytrello.domain.timestamp import Clock
+from mytrello.storage.changeset import Changeset
+
+
+@dataclass(frozen=True)
+class Invocation:
+    """Who runs which registry command, and which actors that command allows."""
+
+    actor: Actor
+    command: str
+    allowed: frozenset[Actor]
+
+
+class ActorCheck(Check[Invocation]):
+    """Chain of Responsibility: the actor must be allowed to run the command."""
+
+    @override
+    def _verify(self, subject: Invocation) -> None:
+        if subject.actor in subject.allowed:
+            return
+        message = f"{subject.command} is not allowed for actor {subject.actor}"
+        raise NotAllowedError(message)
+
+
+class Snapshotter(Protocol):
+    """Memento caretaker hook: records state before a write (AI undo, phase 5)."""
+
+    def snapshot(self, invocation: Invocation, changes: Changeset) -> None:
+        """Record what the staged changes are about to overwrite."""
+        ...
+
+
+class NoSnapshots(Snapshotter):
+    """Snapshotter that records nothing (until the undo store of phase 5)."""
+
+    @override
+    def snapshot(self, invocation: Invocation, changes: Changeset) -> None:
+        return
+
+
+@dataclass(frozen=True)
+class Problem:
+    """One finding of `check`: where and what."""
+
+    location: str
+    message: str
+
+
+class ProblemReport(Protocol):
+    """Output port of `check`; each surface provides its own (CLI text, TUI list)."""
+
+    def show(self, problems: Sequence[Problem]) -> None:
+        """Present the problems found."""
+        ...
+
+
+class FileOpener(Protocol):
+    """Output port of *Open file*: hands a file to the default application."""
+
+    def open(self, path: Path) -> None:
+        """Open the file."""
+        ...
+
+
+@dataclass(frozen=True)
+class Services:
+    """Everything a command needs; wired once in the composition root."""
+
+    board: BoardRepository
+    cards: CardRepository
+    clock: Clock
+    ids: IdGenerator
+    checks: Check[Invocation]
+    snapshots: Snapshotter
+    notifier: WriteNotifier
+    report: ProblemReport
+    opener: FileOpener
+
+
+@dataclass(frozen=True)
+class WriteContext:
+    """What `apply` works with: the invocation, the services and the staged changes."""
+
+    invocation: Invocation
+    services: Services
+    changes: Changeset
+
+
+class Command(Protocol):
+    """Command: one operation of the registry, executed by any surface."""
+
+    def execute(self, invocation: Invocation, services: Services) -> None:
+        """Run the operation for the invoking actor."""
+        ...
+
+
+class WriteCommand(ABC, Command):
+    """Template Method: validate, authorise, apply, snapshot, persist, notify.
+
+    `apply` only stages changes in a Changeset; the snapshot is therefore taken
+    after staging but before anything on disk changes (decision D-38).
+    """
+
+    @final
+    @override
+    def execute(self, invocation: Invocation, services: Services) -> None:
+        self._validate()
+        services.checks.check(invocation)
+        changes = Changeset()
+        self._apply(WriteContext(invocation, services, changes))
+        services.snapshots.snapshot(invocation, changes)
+        changes.persist(services.board.store)
+        event = WriteEvent(invocation.actor, invocation.command, changes.summary)
+        services.notifier.publish(event)
+
+    def _validate(self) -> None:
+        """Hook: check the arguments before anything is read; default accepts all."""
+        return
+
+    @abstractmethod
+    def _apply(self, context: WriteContext) -> None: ...

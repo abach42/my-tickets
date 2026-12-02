@@ -1,0 +1,107 @@
+# 08 — Implementation plan
+
+The implementation is split into phases. **Each phase is one separate working session** with a fresh
+context: read `README.md` of the spec, this plan, and the chapters listed for the phase — nothing else
+is needed. Each phase ends with running, tested code and an updated status table below.
+
+## Ground rules for every phase
+
+- Python ≥ 3.12, package `mytrello` (src layout), entry point `mt`. Dependency management with `uv`.
+- **[09-coding-standards.md](09-coding-standards.md) is binding** in every phase: design patterns from the
+  reference repository, SOLID, guard clauses, never `else`, strict clean code. Read it before writing code.
+- Tests with `pytest` against temporary board directories; every phase adds its tests.
+- The spec is the reference. If the implementation needs a deviation, update the spec chapter and
+  add a decision to `decisions.md` in the same phase.
+- No feature of a later phase is built ahead, but the seams it needs are respected (see "prepare").
+- At the end of a phase: all checks of 09 §9.5 pass (ruff, mypy --strict, AST rule test), all tests green, status table updated, short summary of what is done and
+  what the next phase must know (section "Handover notes" below).
+
+## Phases
+
+| Phase | Content | Spec chapters | Done when |
+|-------|---------|---------------|-----------|
+| 1 | **Core**: project setup incl. all enforcement tools of 09 §9.5 (first commit: the AST rule test); YAML read/write per 04 §4.2 (ruamel, block scalars, quoted timestamps, key order, CRLF, atomic write); board discovery and `init`; lanes incl. fixed lanes and order; cards: title ↔ file name rules, id generation, labels, urgent, rank and display order; worklog entries, numbering, AI task states and the *Ask AI* logic (auto `re`, closing questions); command registry (name, aliases, shortcut, screen, surfaces, actors, params); `check`. | 01, 02, 03, 04, 09 | Unit tests cover every rule in 01–04; registry lists all commands of 01/02/03. |
+| 2 | **CLI `mt`**: all commands of 06 generated from the registry; output formats; actor handling (`MT_ACTOR`, `--ai`); `context`, `tasks`, `help`. | 06 | Every command of 06 works end-to-end on a temp board; output matches the formats in 06. |
+| 3 | **TUI board view**: Textual app `mt ui`; lanes side by side, width rules, collapse, horizontal scrolling, card rendering (wrap, `!`, labels, counters), status line, command panel generated from the registry, command line (Ctrl+P), all board-view commands incl. pickers and inputs, file watching/reload. | 05 §5.1–5.3, 5.5, 5.6 | All board-view commands usable via key and command line; Textual pilot tests for layout at 110 columns and main commands. |
+| 4 | **TUI card view and editor**: full card view, worklog blocks (frames/colors per 05), scroll behaviour, multi-line editor, all card-view commands incl. *Ask AI*. | 05 §5.4, 5.6 | All card-view commands work; pilot tests for worklog rendering and Ask AI. |
+| 5a | **Co-pilot, read and propose**: session bridge (`.mt/session`, heartbeat, single session), `screen.txt` writer, `mt screen`, `mt propose`, `mt proposals`, ghost rendering, `Tab`/`Del`/`.`, lane autonomy (`ai:` in `.lane.yaml`) enforced for all AI writes. | 07 §7.1–7.5, 7.8, 7.9 | An AI (e.g. Claude Code in a second terminal) can read the screen and place proposals the human accepts/rejects. |
+| 5b | **Co-pilot, act, undo, summon**: `mt act` queue executed visibly, AI cursor, activity line, undo store for all AI writes (`z`, *Undo action…*), interrupt/pause/resume, `?` requests, `mt watch`, `mt say`, AI rules in `mt context`. | 07 §7.6–7.10 | A full loop works: human presses `?`, AI answers with say/proposals/actions, human interrupts and undoes. |
+
+### Prepare (seams for later phases)
+
+- Phase 1: **every write goes through one function** taking actor and command name — phase 5 hooks
+  autonomy checks and undo snapshots there. Registry entries already carry `screen` and `shortcut`
+  fields even though the TUI comes later.
+- Phase 2: CLI write commands call the registry, never the file layer directly (so `mt propose`/`mt act`
+  in phase 5 can reuse argument parsing).
+- Phase 3: rendering of a card and of the board is a pure function of model + view state
+  (so phase 5 can write `screen.txt` and draw ghosts without touching the widgets' logic).
+
+## Status
+
+| Phase | Status | Date | Notes |
+|-------|--------|------|-------|
+| 1 | done | 2026-12-02 | Core, storage, registry, `check`; 274 tests; ruff, mypy --strict, AST rule test green. D-38–D-43. |
+| 2 | not started | | |
+| 3 | not started | | |
+| 4 | not started | | |
+| 5a | not started | | |
+| 5b | not started | | |
+
+## Handover notes
+
+(Each phase appends what the next one must know: module layout, deviations, known gaps.)
+
+### After phase 1
+
+**Setup.** `uv` is the package manager (`python -m uv sync`, `python -m uv run …`; on this machine uv
+was installed with `pip install --user uv`, so call it as `python -m uv`). Checks of 09 §9.5:
+`python -m uv run ruff format --check`, `… ruff check`, `… mypy`, `… pytest`. No git repository
+exists yet; the "first commit" of the plan is still to be made by the user.
+
+**Module layout** (`src/mytrello/`):
+
+| Package / module | Content |
+|------------------|---------|
+| `domain/` | Pure values and rules, no I/O: `names` (title/lane/label rules as Chain of Responsibility, file-name mapping), `card_id` (Crockford ids, `IdGenerator`), `timestamp` (`Timestamp`, `Clock`), `worklog` (`Entry`, `Worklog`, `TaskState` enum), `entries` (entry factories, `plan_ask` = *Ask AI* logic, `ReplyOutcome`), `card`, `lane` (`Lane`, `Autonomy`, `Side`, fixed lanes, `arrange_lanes`), `settings` (`BoardSettings`, `LabelColor`), `ranking` (orderings as Strategy, rank placement, neighbour finding), `checks` (generic Chain of Responsibility), `errors`. |
+| `storage/` | Adapter over ruamel.yaml: `yaml_store` (`DocumentStore`, BOM, CRLF/LF, atomic write, `preserve_quotes`), `values` (block scalars, quoted timestamps, flow lists), `card_document` / `card_parser` / `board_document` / `lane_document` (typed views that edit the round-trip mapping in place → comments and unknown keys survive), `changeset` (staged `FileOperation`s), `layout` (paths). |
+| `core/` | `repository` (`BoardRepository`: settings, lanes), `cards` (`CardRepository`: cards, lookup by id/title, `writable()` re-reads before a write), `pipeline` (`Invocation`, `Services`, `WriteCommand` Template Method, `ActorCheck`, `Snapshotter` hook, `ProblemReport` / `FileOpener` ports), `staging` (`CardStager` fills id/rank/created, sets updated, key order), `events` (Observer), `inspection` (`check`), `registry` (`CommandSpec`, `Param`, `Arguments`, `CommandRegistry`), `catalog/` (all entries), `commands/` (one class per operation), `board` (`Board` facade), `discovery` (`locate_board`). |
+| `wiring.py` | Composition root: `Ports` (report, opener, clock, ids, snapshots), `board_at(root, ports)` (also for `init`), `open_board(root, ports)` (recreates missing fixed lanes). |
+
+**How a command runs.** `Board.run(name, Arguments, actor)` → registry spec → `spec.build(arguments)` →
+`command.execute(Invocation(actor, name, spec.actors), services)`. This is the single write path of
+"prepare": phase 5 plugs lane autonomy into the check chain (`Services.checks`, built in
+`wiring.board_at`) and the undo store into `Ports.snapshots`; `Changeset.operations[*].paths` tells the
+snapshotter which files a write touches. Every completed write publishes a `WriteEvent(actor, command,
+summary)`; the summary is the text after `OK ` of the CLI confirmation line (06 §6.1).
+
+**For phase 2 (CLI).**
+- Each CLI-capable spec has `cli=CliBinding(name, value)`. Specs sharing a CLI name form one subcommand;
+  `value` is the selector: `rank up|down|top|bottom`, `urgent on|off`, `task-state open|done|rejected|question`,
+  `label +x -y` (`+` → *Card: Add label*, `-` → *Card: Remove label*; run both for a mixed call).
+  `mt move <card> Done` covers *Mark done* / *Set pending* (those two are TUI-only).
+- `Arguments` takes `str | bool | tuple[str, ...]`; `items()` also splits comma-separated text;
+  `number()` parses entry numbers; `choice()` parses enums. `Reply` needs `outcome` = `close|reject|ask`
+  (map `--close/--reject/--ask`).
+- `Board: Init` runs on `wiring.board_at(path, ports)` (path need not exist); all other commands on
+  `open_board(locate_board(option, os.environ, Path.cwd()), ports)`.
+- `check` output goes through the `ProblemReport` port (`Problem(location, message)`; location is
+  `path:line:column` for parse errors). Errors are `MytrelloError` subclasses → `ERR: <message>`.
+- Read commands of 06 (`context`, `board`, `card`, `lane`, `tasks`, `help`) are not in the registry yet;
+  `Board` offers `lanes()`, `cards(lane)`, `card(ref)`, `settings()`, `problems()`; counters are
+  `Card.open_tasks` / `Card.questions`. `Done` shows the last 20 is a presentation rule (not in core).
+
+**For phase 3/4 (TUI).** Registry entries carry `screens`, `shortcut` (Textual key names such as
+`shift+left`, `alt+n`) and German `aliases`. Composite keys still to build on top of registry commands
+(D-40): `l` Labels… (Add/Remove label), `u` Urgent on/off (Mark/Clear urgent), `s` AI comment state…
+(Close/Reject/Reopen AI task), `g` Edit labels (Define/Rename/Recolor/Delete label). View commands
+(Enter, `/`, `f` filter, `t`, Esc, F5, `q`, Ctrl+P) are not in the core registry.
+
+**Known gaps / notes.**
+- `Card.error` / `Lane.error` hold a `FileProblem`; broken files are listed but `writable()` refuses them.
+  A broken `.lane.yaml` yields `Autonomy.ACT` as fallback — phase 5 should treat lanes with an error as
+  `none` when enforcing autonomy.
+- A new card created with `--urgent` gets the bottom rank (it is shown in the urgent group anyway);
+  *Mark urgent* places at `min − 1000` as specified.
+- *Lane: New* materialises the current lane order into `lanes:` and appends the new lane, so it always
+  appears right before `Pending`.
