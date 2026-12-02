@@ -1,0 +1,66 @@
+[project]
+name = "mytrello"
+version = "0.1.0"
+description = "Local, file-based Kanban board with a TUI for the human and a CLI for the AI"
+readme = "docs/spec/README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "ruamel.yaml>=0.18",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mytrello"]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RET", "PL", "C90", "ARG", "PTH", "ERA", "T20", "ANN", "D"]
+ignore = [
+    "D105",  # magic methods document themselves
+    "D107",  # the class docstring documents construction
+    "D401",  # 09 requires docstrings, not the imperative mood
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 5
+
+[tool.ruff.lint.pylint]
+max-args = 3
+max-branches = 5
+max-statements = 15
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: names state the behaviour (no docstrings); expected values are literal by nature.
+"tests/**" = ["D", "PLR2004"]
+# YAML adapter boundary: the only place where Any is allowed (09 §9.4).
+"src/mytrello/storage/**" = ["ANN401"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["ruamel", "ruamel.*"]
+ignore_missing_imports = true
