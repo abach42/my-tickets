@@ -120,3 +120,13 @@ class ActionContext(Protocol):
     def actions(self) -> Sequence["TuiAction"]:
         """All actions of the current screen, for the command line."""
         ...
+
+
+@dataclass(frozen=True)
+class ScreenContext:
+    """What the actions of a screen work with (an `ActionContext`)."""
+
+    prompts: Prompts
+    board: BoardAccess
+    view: Navigation
+    actions: Sequence["TuiAction"]

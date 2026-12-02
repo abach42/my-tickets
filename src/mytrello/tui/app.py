@@ -7,8 +7,10 @@ from textual.app import App
 
 from mytrello.core.board import Board
 from mytrello.tui.board_actions import board_actions
-from mytrello.tui.board_screen import BoardScreen
-from mytrello.tui.collectors import board_collectors
+from mytrello.tui.board_screen import BoardScreen, BoardViewParts
+from mytrello.tui.card_actions import card_actions
+from mytrello.tui.card_screen import CardScreens, CardViewParts
+from mytrello.tui.collectors import board_collectors, card_collectors
 from mytrello.tui.controller import BoardController, CollectedProblems
 from mytrello.tui.prompts import OverlayPrompts
 from mytrello.tui.watcher import BoardWatcher
@@ -17,6 +19,7 @@ from mytrello.wiring import Ports, open_board
 POLL_SECONDS = 1.0
 CSS = """
 BoardCanvas { height: 1fr; }
+PageCanvas { height: 1fr; }
 #status { height: 1; background: $boost; }
 #panel { height: auto; }
 #overlay {
@@ -55,9 +58,14 @@ class MytrelloApp(App[None]):
         """Open the board view."""
         prompts = OverlayPrompts(self)
         session = self._session
+        registry = session.board.registry
         controller = BoardController(session.board, session.report, prompts)
-        actions = board_actions(session.board.registry, board_collectors())
-        screen = BoardScreen(controller, actions, prompts)
+        card_parts = CardViewParts(
+            card_actions(registry, card_collectors()), prompts, session.watcher
+        )
+        parts = BoardViewParts(prompts, CardScreens(controller, card_parts))
+        actions = board_actions(registry, board_collectors())
+        screen = BoardScreen(controller, actions, parts)
         self.push_screen(screen)
         session.watcher.subscribe(screen)
         self.set_interval(POLL_SECONDS, session.watcher.poll)

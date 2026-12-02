@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from rich.text import Text
 from textual import events
@@ -15,8 +16,7 @@ from mytrello.domain.errors import MytrelloError
 from mytrello.tui.actions import TuiAction
 from mytrello.tui.board_actions import PAIRS
 from mytrello.tui.board_render import Area
-from mytrello.tui.card_screen import CardScreen
-from mytrello.tui.context import BoardAccess, Navigation, Prompts
+from mytrello.tui.context import Prompts, ScreenContext
 from mytrello.tui.controller import BoardController, Move
 from mytrello.tui.panel import panel_entries, render_panel
 from mytrello.tui.snapshot import BoardSnapshot, card_reference
@@ -60,14 +60,20 @@ class BoardCanvas(Widget):
         self._controller.resize(Area(event.size.width, event.size.height))
 
 
+class CardViews(Protocol):
+    """Factory of card views."""
+
+    def open(self, card: Card) -> Screen[None]:
+        """A new card view showing the card."""
+        ...
+
+
 @dataclass(frozen=True)
-class ScreenContext:
-    """What actions of the board view work with (an `ActionContext`)."""
+class BoardViewParts:
+    """What the board view needs besides its model and actions."""
 
     prompts: Prompts
-    board: BoardAccess
-    view: Navigation
-    actions: Sequence[TuiAction]
+    card_views: CardViews
 
 
 class BoardScreen(Screen[None]):
@@ -80,15 +86,18 @@ class BoardScreen(Screen[None]):
         self,
         controller: BoardController,
         actions: Sequence[TuiAction],
-        prompts: Prompts,
+        parts: BoardViewParts,
     ) -> None:
         super().__init__()
         self._controller = controller
+        self._card_views = parts.card_views
         self._actions = tuple(actions)
         self._keys = {
             action.info.shortcut: action for action in actions if action.info.shortcut
         }
-        self._action_context = ScreenContext(prompts, controller, self, self._actions)
+        self._action_context = ScreenContext(
+            parts.prompts, controller, self, self._actions
+        )
 
     def compose(self) -> ComposeResult:
         """Board, status line, command panel."""
@@ -142,7 +151,7 @@ class BoardScreen(Screen[None]):
 
     def open_card(self, card: Card) -> None:
         """Open the card view."""
-        self.app.push_screen(CardScreen(card, self._controller.snapshot.settings))
+        self.app.push_screen(self._card_views.open(card))
 
     def filter_by(self, label: str | None) -> None:
         """Show only cards with the label; None shows all."""

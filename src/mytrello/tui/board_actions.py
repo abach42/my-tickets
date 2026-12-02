@@ -9,15 +9,14 @@ from collections.abc import Sequence
 from mytrello.core.registry import CommandRegistry, CommandSpec, Screen, Surface
 from mytrello.tui.actions import (
     ActionInfo,
-    LabelToggleAction,
     MenuAction,
     RegistryAction,
     RegistryOptions,
-    SwitchAction,
     TuiAction,
     ViewAction,
 )
 from mytrello.tui.collectors import Collectors
+from mytrello.tui.composites import label_toggle, urgent_switch
 from mytrello.tui.panel import KeyPair
 from mytrello.tui.view_actions import (
     ai_tasks,
@@ -66,6 +65,7 @@ PANEL_TITLES = {
     "Card: New": "New card",
     "Card: Rename": "Rename card",
     "Card: Delete": "Delete card",
+    "Card: Add note": "Comment",
     "Card: Move to top": "Move card to top",
     "Card: Move to bottom": "Move card to bottom",
     "Lane: New": "New lane",
@@ -138,9 +138,14 @@ def board_actions(registry: CommandRegistry, collectors: Collectors) -> list[Tui
     return _in_panel_order([*VIEW_ACTIONS, *composites, *registered])
 
 
+def panel_title(spec: CommandSpec) -> str:
+    """Short title of a registry command in the panel."""
+    return PANEL_TITLES.get(spec.name, spec.name.split(": ", 1)[-1])
+
+
 def _registry_action(spec: CommandSpec, collectors: Collectors) -> RegistryAction:
     options = RegistryOptions(
-        title=PANEL_TITLES.get(spec.name, spec.name.split(": ", 1)[-1]),
+        title=panel_title(spec),
         needs_confirmation=spec.name in CONFIRMED,
         follows_card=spec.name in FOLLOWING,
     )
@@ -148,27 +153,18 @@ def _registry_action(spec: CommandSpec, collectors: Collectors) -> RegistryActio
 
 
 def _composites(label_commands: Sequence[TuiAction]) -> list[TuiAction]:
-    labels = ActionInfo("Card: Labels…", "Labels…", "l", "label tag etikett")
-    urgent = ActionInfo(
-        "Card: Urgent on / off", "Urgent on / off", "u", "urgent sofort dringend"
-    )
     edit = ActionInfo(
         "Board: Edit labels…", "Edit labels (board)", "g", "labels etiketten"
     )
-    return [
-        LabelToggleAction(
-            labels, {True: "Card: Remove label", False: "Card: Add label"}
-        ),
-        SwitchAction(
-            urgent,
-            {True: "Card: Clear urgent", False: "Card: Mark urgent"},
-            lambda card: card.is_urgent,
-        ),
-        MenuAction(edit, label_commands),
-    ]
+    return [label_toggle(), urgent_switch(), MenuAction(edit, label_commands)]
 
 
 def _in_panel_order(actions: Sequence[TuiAction]) -> list[TuiAction]:
-    position = {name: index for index, name in enumerate(PANEL_ORDER)}
-    last = len(PANEL_ORDER)
+    return in_order(actions, PANEL_ORDER)
+
+
+def in_order(actions: Sequence[TuiAction], order: Sequence[str]) -> list[TuiAction]:
+    """The actions sorted by the order of their names; unknown names last."""
+    position = {name: index for index, name in enumerate(order)}
+    last = len(order)
     return sorted(actions, key=lambda action: position.get(action.info.name, last))

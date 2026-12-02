@@ -44,7 +44,7 @@ is needed. Each phase ends with running, tested code and an updated status table
 | 1 | done | 2026-12-02 | Core, storage, registry, `check`; 274 tests; ruff, mypy --strict, AST rule test green. D-38–D-43. |
 | 2 | done | 2026-12-02 | CLI `mt` generated from the registry; 340 tests; ruff, mypy --strict, AST rule test green. D-44, D-45. |
 | 3 | done | 2026-12-02 | TUI board view `mt ui` (Textual); 469 tests incl. pilot tests at 110 columns; ruff, mypy --strict, AST rule test green. D-46–D-48. |
-| 4 | not started | | |
+| 4 | done | 2026-12-02 | TUI card view and editor; 514 tests incl. pilot tests for worklog rendering and Ask AI; ruff, mypy --strict, AST rule test green. D-49. |
 | 5a | not started | | |
 | 5b | not started | | |
 
@@ -206,3 +206,34 @@ its overlay.
 - Label colors map to Rich colors in `card_render.LABEL_STYLES`.
 - `Lane: Collapse / expand` on the selected lane shows no change until another lane is selected (the
   selected lane is always shown expanded, 05 §5.3).
+
+### After phase 4
+
+**Module layout** (new or changed in `src/mytrello/tui/`):
+
+| Module | Content |
+|--------|---------|
+| `frames.py` | `Frame` (`THIN`, `HEAVY`, `DOUBLE`), `BlockLook`, `framed_block` (header with optional right part, wrapped body, bottom), `wrap_text`. |
+| `worklog_render.py` | `EntryLook` strategies per `EntryType` (`CommentLook` by actor, `TaskLook`, `AnswerLook`), `render_worklog` → `RenderedWorklog(lines, starts)`, `is_waiting`, `waiting_entry`. |
+| `card_page.py` | **Pure rendering** of the card view: `render_page(card, settings, width)` → `CardPage(lines, anchor)`, `markdown_lines` (Rich Markdown → `Text` lines), `PageWindow` (offset/height/total; `by`, `to`, `resized`, `visible`, `page_step`). |
+| `card_controller.py` | `CardController` (`BoardAccess` for the open card, by `card_key`; writes and reloads go through the shared `BoardController`). |
+| `card_actions.py` | `card_actions(registry, collectors)`, panel order of 05 §5.4, `BACK`, `with_scroll_hints`. |
+| `composites.py` | `TaskStateAction` (`s`) and the factories `label_toggle`, `urgent_switch`, `task_state` (board and card view share `l` / `u`). |
+| `card_screen.py` | `PageView` (page + window, opening position), `PageCanvas`, `CardScreen` (implements `Navigation` structurally), `CardViewParts`, `CardScreens` (factory, injected into `BoardScreen` via `BoardViewParts`). |
+| `collectors.py` | `EntryPick` (`ParamKind.ENTRY`), `task_choices`, `card_collectors()`. |
+| `context.py` | `ScreenContext` moved here (shared by both screens). |
+| `watcher.py` | `ChangeSource` protocol; `BoardWatcher.unsubscribe` (card views follow changes while mounted). |
+
+Tests: `tests/tui/test_worklog_render.py`, `test_card_page.py`, `test_pilot_card_view.py`;
+`ui_driver.Ui` has `page()`, `card_panel()`, `card_screen()`, `session` and `opener`.
+
+**For phase 5 (co-pilot).**
+- `screen.txt` of the card view: `render_page(...)` + `PageWindow.visible` + `render_panel(with_scroll_hints(...))`.
+- The co-pilot rows of the card panel (`?`, `Tab`, `Del`, `.`, `z`) go into `card_actions` with the same
+  visibility predicate as on the board view.
+- Both screens run all writes through `BoardController.run` (actor human); AI writes come from the CLI.
+
+**Known gaps / notes.**
+- The editor prompt shows the registry help of `text` (`text; '-' reads it from stdin`), which is
+  CLI wording; a TUI-specific prompt text per parameter would be nicer.
+- The panel key column is 9 cells; `↑↓ PgUp/Dn` is one cell wider and shifts its title by one.

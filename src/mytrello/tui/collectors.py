@@ -9,6 +9,7 @@ from mytrello.core.registry import (
     Param,
     ParamKind,
 )
+from mytrello.domain.card import Card
 from mytrello.domain.errors import InvalidValueError
 from mytrello.tui.context import ActionContext, Choice
 from mytrello.tui.prefills import prefill
@@ -16,7 +17,9 @@ from mytrello.tui.request import ParamRequest
 from mytrello.tui.snapshot import card_reference
 
 NO_CARD = "No card selected."
+NO_TASKS = "This card has no AI tasks."
 CARD_PARAM = "card"
+EXCERPT_WIDTH = 60
 
 
 class ParamCollector(Protocol):
@@ -149,8 +152,48 @@ class ChoicePick(ParamCollector):
         return await context.prompts.pick(request.prompt, choices)
 
 
+class EntryPick(ParamCollector):
+    """`no`: one of the AI tasks (`You → AI` entries) of the selected card."""
+
+    @override
+    async def collect(
+        self, request: ParamRequest, context: ActionContext
+    ) -> ArgumentValue | None:
+        card = context.board.selected_card()
+        if card is None:
+            context.prompts.tell(NO_CARD)
+            return None
+        choices = task_choices(card)
+        if not choices:
+            context.prompts.tell(NO_TASKS)
+            return None
+        number = await context.prompts.pick(request.prompt, choices)
+        if number is None:
+            return None
+        return str(number)
+
+
+def task_choices(card: Card) -> list[Choice[int]]:
+    """The card's AI tasks as picker entries: number, state, start of the text."""
+    tasks = [entry for entry in card.worklog.entries if entry.is_ai_task]
+    return [
+        Choice(f"#{task.no} · {task.state} · {_excerpt(task.text)}", task.no)
+        for task in tasks
+    ]
+
+
+def _excerpt(text: str) -> str:
+    first = next(iter(text.splitlines()), "")
+    return first[:EXCERPT_WIDTH]
+
+
+def card_collectors() -> dict[ParamKind, ParamCollector]:
+    """The collectors of the card view: those of the board view plus `entry`."""
+    return {**board_collectors(), ParamKind.ENTRY: EntryPick()}
+
+
 def board_collectors() -> dict[ParamKind, ParamCollector]:
-    """The collectors of the board view (`entry` follows with the card view)."""
+    """The collectors of the board view."""
     line = LineInput()
     return {
         ParamKind.CARD: SelectedCard(),

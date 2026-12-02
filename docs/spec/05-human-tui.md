@@ -171,6 +171,18 @@ The card in full ("in der Totalen"): everything on one scrollable page, command 
 - *Comment* (`c`): editor → new `note`.
 - All other commands as in the board view, applied to the open card.
 
+### Details (D-49)
+- Every frame uses its own line character throughout, also in the header line (`┏ … ━━ done ━━━┓`).
+- No label line when the card has no labels; an empty description shows `(no description)`.
+- The opening position (end of the worklog, or the entry waiting for the human) is kept while the
+  terminal size changes, until the human scrolls; a new worklog entry places the window again.
+- Scrolling keys are shown in the panel but are not commands (not in the command line), like the
+  arrow keys of the board view. *Back to board* (Esc) is a command.
+- *AI comment state…* picks the AI task (`#n · state · first line`), then the new state among the
+  other two of `open` / `done` / `rejected`. The three registry commands (*Close / Reject / Reopen AI
+  task*) are in the command line and ask for the task with the same picker.
+- Deleting the open card returns to the board view. The card view redraws when files change on disk.
+
 ## 5.5 Command line (Ctrl+P)
 
 - Lists all commands of the current screen with their shortcut; typing filters fuzzily by name,

@@ -17,7 +17,19 @@ class ChangeListener(Protocol):
         ...
 
 
-class BoardWatcher:
+class ChangeSource(Protocol):
+    """Observer subject: where listeners register for changed board files."""
+
+    def subscribe(self, listener: ChangeListener) -> None:
+        """Register a listener."""
+        ...
+
+    def unsubscribe(self, listener: ChangeListener) -> None:
+        """Remove a listener."""
+        ...
+
+
+class BoardWatcher(ChangeSource):
     """Observer subject: polls the board directory and publishes changes.
 
     Polling keeps the tool free of native file-system hooks; a board has few
@@ -33,13 +45,17 @@ class BoardWatcher:
         """Register a listener."""
         self._listeners.append(listener)
 
+    def unsubscribe(self, listener: ChangeListener) -> None:
+        """Remove a listener; unknown listeners are ignored."""
+        self._listeners = [known for known in self._listeners if known is not listener]
+
     def poll(self) -> None:
         """Scan the board; tell every listener if anything changed since last time."""
         current = fingerprint(self._root)
         if current == self._last:
             return
         self._last = current
-        for listener in self._listeners:
+        for listener in list(self._listeners):
             listener.on_board_changed()
 
 

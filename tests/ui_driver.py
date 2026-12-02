@@ -10,8 +10,9 @@ from textual.widgets import Static
 
 from helpers import FixedClock, RecordingOpener, SequenceIds
 from mytrello.core.board import Board
-from mytrello.tui.app import MytrelloApp, ui_session
+from mytrello.tui.app import MytrelloApp, UiSession, ui_session
 from mytrello.tui.board_screen import BoardCanvas, BoardScreen
+from mytrello.tui.card_screen import CardScreen, PageCanvas
 from mytrello.tui.controller import CollectedProblems
 from mytrello.wiring import Ports
 
@@ -23,10 +24,14 @@ SETTLE_ROUNDS = 3
 class Ui:
     """Presses keys and reads what the board view shows."""
 
-    def __init__(self, app: MytrelloApp, pilot: Pilot[None], board: Board) -> None:
+    def __init__(
+        self, app: MytrelloApp, pilot: Pilot[None], session: UiSession
+    ) -> None:
         self.app = app
         self.pilot = pilot
-        self.board = board
+        self.session = session
+        self.board: Board = session.board
+        self.opener = RecordingOpener()
 
     async def press(self, *keys: str) -> None:
         for key in keys:
@@ -59,6 +64,18 @@ class Ui:
     def panel(self) -> str:
         return str(self.board_screen().query_one("#panel", Static).render())
 
+    def card_screen(self) -> CardScreen:
+        screen = self.app.screen
+        assert isinstance(screen, CardScreen)
+        return screen
+
+    def page(self) -> list[str]:
+        canvas = self.card_screen().query_one(PageCanvas)
+        return canvas.render().plain.splitlines()
+
+    def card_panel(self) -> str:
+        return str(self.card_screen().query_one("#panel", Static).render())
+
 
 def _key_of(char: str) -> str:
     names = {" ": "space", "_": "underscore", "-": "minus", "/": "slash"}
@@ -70,11 +87,12 @@ async def running_ui(
     root: Path, size: tuple[int, int] = (WIDTH, HEIGHT)
 ) -> AsyncIterator[Ui]:
     report = CollectedProblems()
-    ports = Ports(
-        report=report, opener=RecordingOpener(), clock=FixedClock(), ids=SequenceIds()
-    )
+    opener = RecordingOpener()
+    ports = Ports(report=report, opener=opener, clock=FixedClock(), ids=SequenceIds())
     session = ui_session(root, ports, report)
     app = MytrelloApp(session)
     async with app.run_test(size=size) as pilot:
         await pilot.pause()
-        yield Ui(app, pilot, session.board)
+        ui = Ui(app, pilot, session)
+        ui.opener = opener
+        yield ui
