@@ -78,6 +78,7 @@ def _sideways(side: Side) -> CommandSpec:
     )
 
 
+NEW_CARD_OPTIONS = (("lane", "lane"), ("labels", "label"), ("description", "desc"))
 SHORTCUT_MOVES = {
     DONE: ("Card: Mark done", "d", ("done", "erledigt", "fertig")),
     PENDING: ("Card: Set pending", "p", ("pending", "wiedervorlage", "warten")),
@@ -112,7 +113,7 @@ def _labels(name: str, sign: str) -> CommandSpec:
         params=(CARD, LABELS),
         screens=BOTH_SCREENS,
         aliases=("label", "tag", "etikett"),
-        cli=CliBinding("label", sign),
+        cli=CliBinding("label", sign, is_prefix=True),
     )
 
 
@@ -145,7 +146,7 @@ CARD_COMMANDS = (
         screens=BOARD_SCREEN,
         aliases=("new", "create", "add", "neu", "anlegen", "karte"),
         shortcut="n",
-        cli=CliBinding("new"),
+        cli=CliBinding("new", options=NEW_CARD_OPTIONS),
     ),
     CommandSpec(
         name="Card: Rename",

@@ -43,6 +43,10 @@ class DocumentStore(Protocol):
         """Write the document atomically, keeping its line ending."""
         ...
 
+    def render(self, document: YamlDocument) -> str:
+        """The document as text in the fixed style, with its line ending."""
+        ...
+
 
 class RuamelDocumentStore(DocumentStore):
     """Adapter: YAML 1.2 round-trip mode, comments and unknown keys preserved."""
@@ -66,8 +70,11 @@ class RuamelDocumentStore(DocumentStore):
 
     @override
     def write(self, path: Path, document: YamlDocument) -> None:
-        text = self._dumped(document.data).replace(LF, document.newline)
-        _replace_atomically(path, text.encode(ENCODING))
+        _replace_atomically(path, self.render(document).encode(ENCODING))
+
+    @override
+    def render(self, document: YamlDocument) -> str:
+        return self._dumped(document.data).replace(LF, document.newline)
 
     def _parsed(self, path: Path, text: str) -> Any:
         try:

@@ -57,10 +57,23 @@ class Param:
 
 @dataclass(frozen=True)
 class CliBinding:
-    """CLI subcommand of a registry command; `value` selects it among siblings."""
+    """CLI subcommand of a registry command.
+
+    `value` selects the command among siblings sharing `name`: as a trailing word
+    (`rank <card> up`), or, with `is_prefix`, as the prefix of each item of the
+    last parameter (`label <card> +bug -review`). `options` lists the parameters
+    given as `--option` (parameter name, option name); other optional parameters
+    become `--<parameter name>`, other required ones are positional.
+    """
 
     name: str
     value: str | None = None
+    is_prefix: bool = False
+    options: tuple[tuple[str, str], ...] = ()
+
+    def option_for(self, param: str) -> str | None:
+        """The option name of a parameter listed in `options`."""
+        return dict(self.options).get(param)
 
 
 @dataclass(frozen=True)

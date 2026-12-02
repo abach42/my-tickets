@@ -12,7 +12,11 @@ tokens and safe (validation, ids, ranks, entry numbers, timestamps are handled b
 - Lanes are addressed by display name or directory name, case-insensitive.
 - Worklog entries are addressed by their number `no`.
 - Every write command prints exactly one confirmation line, e.g. `OK K7Q2 moved Backlog -> In Progress`.
-- Errors print one line starting with `ERR:` and exit with code ≠ 0.
+- Errors print one line starting with `ERR:` to stderr and exit with code 1; nothing goes to stdout.
+  Usage errors (missing or unknown arguments) are errors like any other (D-44).
+- A call that runs several registry commands (`mt label K7Q2 +bug -review`) still prints one
+  confirmation line: the one of its last write, which shows the resulting labels.
+- The global options `--board <path>` and `--ai` may stand anywhere on the command line.
 - Long texts are passed via stdin with `-` as the text argument.
 - `mt help` lists all commands in ≤ 30 lines; `mt help <command>` shows one command.
 
@@ -37,6 +41,35 @@ mt check                       # problems: unparsable files, duplicates, undefin
 
 Cards are listed in display order (urgent first, then rank; `Done`: newest first, last 20 unless `--all`).
 Line format of `mt board`: `<id> [!] <title> | <labels comma-separated>[ | ai:<open tasks>][ ?<questions waiting for the human>]`.
+A card whose file does not parse is listed as `???? <title> | | broken, see mt check`. When `Done` is cut
+to 20 cards, a last line `+<n> more, use --all` follows.
+
+Output of the other read commands (D-44):
+
+```
+mt context
+  actor: ai
+  board: D:\boards\work
+  # Description
+  <board description>
+  # Lanes
+  ## Backlog
+  <lane meaning>
+  ...
+  # Labels
+  bug: red
+  # AI rules
+  1. Read the lane meaning before working on a card; ...
+mt lane Pending [--all]
+  # Pending
+  <lane meaning>
+  ## Cards
+  M8RT Offer from vendor |
+mt check
+  <path>:<line>:<column>: <problem>      # one line per problem; "OK no problems" if there are none
+mt help
+  mt new <title> --lane <lane> [--label <labels>] [--urgent] [--top] [--desc <description>]  # Create a card ...
+```
 
 ## 6.3 Write commands
 

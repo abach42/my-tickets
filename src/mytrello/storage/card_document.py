@@ -13,7 +13,7 @@ from mytrello.domain.timestamp import Timestamp
 from mytrello.domain.worklog import Entry, TaskState
 from mytrello.storage.card_parser import CardParser
 from mytrello.storage.values import block_text, flow_list, quoted_timestamp, reorder
-from mytrello.storage.yaml_store import YamlDocument
+from mytrello.storage.yaml_store import LF, YamlDocument
 
 ID = "id"
 RANK = "rank"
@@ -25,6 +25,8 @@ DESCRIPTION = "description"
 WORKLOG = "worklog"
 CARD_KEYS = (ID, RANK, LABELS, URGENT, CREATED, UPDATED, DESCRIPTION)
 STATE = "state"
+LANE = "lane"
+TITLE = "title"
 
 
 class CardDocument:
@@ -94,6 +96,18 @@ class CardDocument:
         if not matches:
             raise NotFoundError(f"worklog entry #{no} not found")
         matches[0][STATE] = str(state)
+
+    def excerpt(self, card: Card, tail: int | None) -> YamlDocument:
+        """A read-only copy with `lane` and `title` on top (`mt card`).
+
+        With `tail`, the worklog is limited to its last `tail` entries.
+        """
+        data = CommentedMap({LANE: card.lane, TITLE: card.title})
+        data.update(self._data)
+        if tail is not None and data.get(WORKLOG) is not None:
+            entries = data[WORKLOG]
+            data[WORKLOG] = CommentedSeq(entries[max(len(entries) - tail, 0) :])
+        return YamlDocument(data, LF)
 
     def normalise(self) -> None:
         """Fixed keys first in spec order, unknown keys next, `worklog` always last."""

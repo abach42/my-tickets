@@ -42,7 +42,7 @@ is needed. Each phase ends with running, tested code and an updated status table
 | Phase | Status | Date | Notes |
 |-------|--------|------|-------|
 | 1 | done | 2026-12-02 | Core, storage, registry, `check`; 274 tests; ruff, mypy --strict, AST rule test green. D-38–D-43. |
-| 2 | not started | | |
+| 2 | done | 2026-12-02 | CLI `mt` generated from the registry; 340 tests; ruff, mypy --strict, AST rule test green. D-44, D-45. |
 | 3 | not started | | |
 | 4 | not started | | |
 | 5a | not started | | |
@@ -105,3 +105,50 @@ summary)`; the summary is the text after `OK ` of the CLI confirmation line (06 
   *Mark urgent* places at `min − 1000` as specified.
 - *Lane: New* materialises the current lane order into `lanes:` and appends the new lane, so it always
   appears right before `Pending`.
+
+### After phase 2
+
+**Running it.** `python -m uv run mt …` (entry point `mytrello.cli.main:main`). Tests drive the CLI
+in-process through `tests/mt_runner.py` (`Mt` runner: in-memory streams, fixed clock and ids);
+`tests/cli/conftest.py` gives a board with lanes `Backlog`, `In Progress` and labels `bug`, `review`.
+
+**Module layout** (`src/mytrello/cli/`):
+
+| Module | Content |
+|--------|---------|
+| `main.py` | Composition root of `mt`: `main()` (real terminal), `run(argv, console, ports)` (errors → one `ERR:` line on stderr, exit 1), `cli_commands()`. |
+| `console.py` | `Console`: stdin/stdout/stderr, environment, cwd; UTF-8 on the real terminal; the only place that writes output. |
+| `session.py` | `Session` (actor, `board()` = `open_board(locate_board(…))`, `run`, `run_at` for `init`, `confirm`), `resolve_actor` (`--ai`, `MT_ACTOR`), `Confirmation` (Observer of `WriteEvent`s → one `OK` line), `TextProblemReport` (`check`). |
+| `command.py` | `CliCommand` (Command): `name`, `summary`, `arguments`, `run`, `usage`, `details`. |
+| `arguments.py` | `CliArgument` strategies: `Positional`, `Option`, `Flag`, `OneOfFlags` (`--close\|--reject\|--ask`), `Rest`; `collect` turns parsed values into registry `Arguments` (`-` → stdin for text). |
+| `registry_commands.py` | Generated write commands: `cli_argument` (Param → CliArgument), `SingleCommand`, `InitCommand`, `SelectorCommand` (`rank … up`), `PrefixCommand` (`label … +a -b`), `registry_commands(registry)`. |
+| `read_commands.py` | `context`, `board`, `card`, `lane`, `tasks` (`ReadCommand` subclasses) and the AI rules text of 06 §6.5. |
+| `help_command.py` | `mt help [<command>]`. |
+| `listing.py` | Pure text formats: `card_line`, `card_lines` (Done cut to 20, `RECENT_LIMIT`), `task_line`, `CardFilter`. |
+| `parser.py` | argparse parser generated from the commands; `CliParser` raises `UsageError`; `hoist_global_options`. |
+
+**Core additions.** `CliBinding.is_prefix` and `CliBinding.options` (D-45); `DocumentStore.render`;
+`CardDocument.excerpt(card, tail)`; `Board.card_text(reference, tail)` for `mt card`.
+
+**For phase 3/4 (TUI).**
+- The *Done* limit of 20 (D-20) lives in `cli/listing.py` (`RECENT_LIMIT`, `card_lines`); move it to
+  the domain when the TUI needs the same rule, rather than duplicating it.
+- `card_line` is the CLI format of a card; the TUI renders cards on its own (05), but the counters come
+  from `Card.open_tasks` / `Card.questions` as in the CLI.
+
+**For phase 5 (co-pilot).**
+- New CLI commands (`screen`, `propose`, `proposals`, `act`, `watch`, `say`) are `CliCommand`
+  subclasses added to `cli_commands()` in `main.py`. `propose`/`act` can reuse the registry
+  subcommands' argument handling: `registry_commands(registry)` + `collect(...)` turn a command line
+  into a registry command name and `Arguments` without running it.
+- `mt context` prints lanes without autonomy yet; 5a adds `ai:` per lane, 5b the extra AI rules
+  (`AI_RULES` in `read_commands.py`).
+- AI writes reach the core only through `Session.run` → `Board.run`, so autonomy checks and undo
+  snapshots plugged into `wiring.board_at` apply to the CLI automatically.
+
+**Known gaps / notes.**
+- Labels cannot be defined via the CLI (06 has no such command; *Board: Define label* is TUI-only).
+  Until phase 3, labels are defined by editing `.board.yaml`.
+- `check` exits 0 even when it reports problems (06 does not ask for a failing code).
+- A word that is exactly `--ai` or `--board` is always taken as the global option, even as a note
+  text; such a text has to come from stdin (`-`).

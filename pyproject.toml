@@ -8,6 +8,9 @@ dependencies = [
     "ruamel.yaml>=0.18",
 ]
 
+[project.scripts]
+mt = "mytrello.cli.main:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

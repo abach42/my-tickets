@@ -8,6 +8,7 @@ from mytrello.core.pipeline import Invocation, Problem, Services
 from mytrello.core.registry import Arguments, CommandRegistry
 from mytrello.domain.actor import Actor
 from mytrello.domain.card import Card
+from mytrello.domain.errors import InvalidValueError
 from mytrello.domain.lane import Lane
 from mytrello.domain.settings import BoardSettings
 
@@ -58,6 +59,17 @@ class Board:
     def card(self, reference: str) -> Card:
         """The card with the given id or exact title."""
         return self._services.cards.card(reference)
+
+    def card_text(self, reference: str, tail: int | None = None) -> str:
+        """The card file as YAML with `lane` and `title` on top; broken files raise.
+
+        With `tail`, the worklog is limited to its last `tail` entries.
+        """
+        if tail is not None and tail < 0:
+            raise InvalidValueError(f"tail must not be negative, found {tail}")
+        card = self.card(reference)
+        excerpt = self._services.cards.document(card).excerpt(card, tail)
+        return self._services.board.store.render(excerpt)
 
     def problems(self) -> list[Problem]:
         """Everything `check` reports."""
