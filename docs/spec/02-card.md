@@ -119,4 +119,4 @@ Exception: `Done` is sorted by `updated` descending (newest on top); rank is ign
 | Card: Ask AI | Comment addressed to the AI (worklog entry `ai-task`), see [03-worklog.md](03-worklog.md#33-addressing-the-ai-human-side). |
 | Card: Close AI task / Reject AI task / Reopen AI task | Change the state of an `ai-task`. |
 | Card: Open file | Open the YAML file with the Windows default application (for repairs). |
-| Card: Delete | Delete file, with confirmation. Human only. |
+| Card: Delete | Delete file, with confirmation. Human only. The card goes to `.mt/trash/` and can be brought back with *Card: Restore deleted…* (TUI, D-56). |

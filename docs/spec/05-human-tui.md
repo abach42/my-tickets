@@ -97,7 +97,9 @@ Windows Terminal with the taskbar on the left → about **110 columns × 95 rows
   selection follows the card; otherwise it stays on its card, or on the same position if the card left
   the lane. *Search cards* selects the chosen card, or opens it if it is not shown (older `Done` card,
   filter). *Open AI tasks / questions* opens the chosen card. Deletions ask for confirmation after
-  their parameters are chosen. The board is re-read when a file under the board root changes (polled
+  their parameters are chosen. A deleted card can be restored with *Card: Restore deleted…*
+  (command line only; picker over the deleted cards, newest first; the restored card is selected,
+  D-56). The board is re-read when a file under the board root changes (polled
   once per second, `.mt/` ignored).
 
 ## 5.4 Card view

@@ -323,3 +323,11 @@ trailing line break; `session/documents._value` now strips it like every other t
   CLI. A broken `undo.yaml` (hand-edited) makes AI writes fail at the seal step after writing.
 - The cursor fade (30 s) is checked when the view is drawn; an idle screen keeps showing `◆` until
   the next redraw, while `screen.txt` already says `ai_cursor: none`.
+
+### Later changes
+
+- 2026-12-03, D-56: *Card: Delete* is reversible. `undo/policy.py` (`RecordPolicy`, `AiWrites`,
+  `HumanCardDeletions`), `UndoStore(files, clock, policy)`, `UndoFiles(root, directory, store)`,
+  `wiring.trash_store`, `core.pipeline.Snapshotters` (Composite), `tui/restore_action.py`
+  (*Card: Restore deleted…*, injected into `board_actions(registry, collectors, trash)`),
+  `UiSession.trash`. Tests: `tests/undo/test_trash.py`, `tests/tui/test_pilot_restore.py`.

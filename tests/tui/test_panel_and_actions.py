@@ -1,10 +1,18 @@
+from pathlib import Path
+
+from helpers import RecordingReport
 from mytrello.core.catalog import build_registry
 from mytrello.core.registry import Screen, Surface
 from mytrello.tui.board_actions import PAIRS, board_actions
 from mytrello.tui.collectors import board_collectors
 from mytrello.tui.panel import panel_columns, panel_entries, render_panel
+from mytrello.wiring import Ports, trash_store
 
-ACTIONS = board_actions(build_registry(), board_collectors())
+ACTIONS = board_actions(
+    build_registry(),
+    board_collectors(),
+    trash_store(Path("unused"), Ports(report=RecordingReport())),
+)
 
 
 def test_the_panel_has_three_columns_at_110() -> None:

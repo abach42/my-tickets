@@ -8,15 +8,25 @@ from mytrello.undo.documents import read_entries, undo_document
 from mytrello.undo.entry import UndoEntry
 
 UNDO_DIRECTORY = "undo"
+TRASH_DIRECTORY = "trash"
 INDEX_FILE = "undo.yaml"
 
 
 class UndoFiles:
-    """Repository: `undo.yaml` and, per entry, the copies of the files it overwrote."""
+    """Repository: `undo.yaml` and, per entry, the copies of the files it overwrote.
 
-    def __init__(self, tool_directory: Path, store: DocumentStore) -> None:
-        self._directory = tool_directory / UNDO_DIRECTORY
+    `directory` lies below `.mt` of the board at `root` (`undo`, `trash`).
+    """
+
+    def __init__(self, root: Path, directory: Path, store: DocumentStore) -> None:
+        self._root = root
+        self._directory = directory
         self._store = store
+
+    @property
+    def root(self) -> Path:
+        """Root of the board whose files are recorded."""
+        return self._root
 
     @property
     def index_file(self) -> Path:

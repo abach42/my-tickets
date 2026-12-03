@@ -85,6 +85,23 @@ class NoSnapshots(Snapshotter):
         return
 
 
+class Snapshotters(Snapshotter):
+    """Composite: several snapshotters (AI undo store, trash) behind one."""
+
+    def __init__(self, members: Sequence[Snapshotter]) -> None:
+        self._members = tuple(members)
+
+    @override
+    def snapshot(self, invocation: Invocation, changes: Changeset) -> None:
+        for member in self._members:
+            member.snapshot(invocation, changes)
+
+    @override
+    def seal(self, invocation: Invocation, changes: Changeset) -> None:
+        for member in self._members:
+            member.seal(invocation, changes)
+
+
 @dataclass(frozen=True)
 class Problem:
     """One finding of `check`: where and what."""

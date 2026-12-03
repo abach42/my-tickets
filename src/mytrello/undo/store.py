@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import override
 
 from mytrello.core.pipeline import Invocation, Snapshotter
-from mytrello.domain.actor import Actor
 from mytrello.domain.errors import NotFoundError
 from mytrello.domain.numbering import next_id
 from mytrello.domain.timestamp import Clock
@@ -19,23 +18,26 @@ from mytrello.undo.entry import (
     state_of,
 )
 from mytrello.undo.files import UndoFiles
+from mytrello.undo.policy import RecordPolicy
 from mytrello.undo.restore import changed_since, restore
 
 MAX_ENTRIES = 50
 
 
 class UndoStore(Snapshotter):
-    """Memento caretaker: copies what an AI write overwrites, restores it on undo.
+    """Memento caretaker: copies what a write overwrites, restores it on undo.
 
     `snapshot` copies the files before the write, `seal` records what the write
-    left behind; only then the entry is stored. Writes of the human are not
-    recorded. The last 50 entries are kept.
+    left behind; only then the entry is stored. The policy decides which writes
+    are recorded (AI writes, or the human's card deletions). The last 50
+    entries are kept.
     """
 
-    def __init__(self, root: Path, files: UndoFiles, clock: Clock) -> None:
-        self._root = root
+    def __init__(self, files: UndoFiles, clock: Clock, policy: RecordPolicy) -> None:
+        self._root = files.root
         self._files = files
         self._clock = clock
+        self._policy = policy
         self._pending: UndoEntry | None = None
 
     @property
@@ -45,7 +47,7 @@ class UndoStore(Snapshotter):
 
     @override
     def snapshot(self, invocation: Invocation, changes: Changeset) -> None:
-        if invocation.actor is not Actor.AI:
+        if not self._policy.records(invocation):
             return
         entry_id = next_id(ID_PREFIX, (entry.id for entry in self._files.entries()))
         paths = tuple(self._before(entry_id, path) for path in _touched(changes))

@@ -18,6 +18,7 @@ from mytrello.tui.actions import (
 from mytrello.tui.ai_actions import SUMMON, UNDO_LAST
 from mytrello.tui.collectors import Collectors
 from mytrello.tui.composites import label_toggle, urgent_switch
+from mytrello.tui.context import UndoAccess
 from mytrello.tui.copilot_actions import (
     ACCEPT,
     NEXT,
@@ -26,6 +27,7 @@ from mytrello.tui.copilot_actions import (
     copilot_actions,
 )
 from mytrello.tui.panel import KeyPair
+from mytrello.tui.restore_action import RESTORE, RestoreDeletedAction
 from mytrello.tui.view_actions import (
     ai_tasks,
     clear_filter,
@@ -139,8 +141,10 @@ PANEL_ORDER = (
 )
 
 
-def board_actions(registry: CommandRegistry, collectors: Collectors) -> list[TuiAction]:
-    """Every action of the board view, in panel order."""
+def board_actions(
+    registry: CommandRegistry, collectors: Collectors, trash: UndoAccess
+) -> list[TuiAction]:
+    """Every action of the board view, in panel order; `trash` holds deleted cards."""
     registered = [
         _registry_action(spec, collectors)
         for spec in registry.for_screen(Screen.BOARD)
@@ -149,7 +153,8 @@ def board_actions(registry: CommandRegistry, collectors: Collectors) -> list[Tui
     by_name = {action.info.name: action for action in registered}
     composites = _composites([by_name[name] for name in LABEL_COMMANDS])
     copilot = copilot_actions(board_scope)
-    return _in_panel_order([*VIEW_ACTIONS, *composites, *registered, *copilot])
+    restore = RestoreDeletedAction(RESTORE, trash)
+    return _in_panel_order([*VIEW_ACTIONS, *composites, *registered, restore, *copilot])
 
 
 def panel_title(spec: CommandSpec) -> str:

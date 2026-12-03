@@ -16,6 +16,7 @@ from mytrello.core.pipeline import (
     FileOpener,
     ProblemReport,
     Services,
+    Snapshotters,
 )
 from mytrello.core.registry import Arguments
 from mytrello.core.repository import BoardRepository
@@ -29,7 +30,8 @@ from mytrello.session.files import SessionFiles
 from mytrello.session.heartbeat import SystemTicker, Ticker
 from mytrello.storage.layout import BoardLayout
 from mytrello.storage.yaml_store import RuamelDocumentStore
-from mytrello.undo.files import UndoFiles
+from mytrello.undo.files import TRASH_DIRECTORY, UNDO_DIRECTORY, UndoFiles
+from mytrello.undo.policy import AiWrites, HumanCardDeletions
 from mytrello.undo.store import UndoStore
 
 INIT_COMMAND = "Board: Init"
@@ -64,7 +66,7 @@ def board_at(root: Path, ports: Ports) -> Board:
         clock=ports.clock,
         ids=ports.ids,
         checks=chain([ActorCheck(), LaneAutonomyCheck(board, cards)]),
-        snapshots=undo_store(root, ports),
+        snapshots=Snapshotters((undo_store(root, ports), trash_store(root, ports))),
         notifier=WriteNotifier(),
         report=ports.report,
         opener=ports.opener,
@@ -90,5 +92,13 @@ def session_bridge(root: Path, ports: Ports) -> SessionBridge:
 
 def undo_store(root: Path, ports: Ports) -> UndoStore:
     """The undo store of the AI writes on the board at `root` (07 §7.6)."""
-    files = UndoFiles(BoardLayout(root).tool_directory, RuamelDocumentStore())
-    return UndoStore(root, files, ports.clock)
+    directory = BoardLayout(root).tool_directory / UNDO_DIRECTORY
+    files = UndoFiles(root, directory, RuamelDocumentStore())
+    return UndoStore(files, ports.clock, AiWrites())
+
+
+def trash_store(root: Path, ports: Ports) -> UndoStore:
+    """The cards the human deleted on the board at `root`, restorable (D-56)."""
+    directory = BoardLayout(root).tool_directory / TRASH_DIRECTORY
+    files = UndoFiles(root, directory, RuamelDocumentStore())
+    return UndoStore(files, ports.clock, HumanCardDeletions())

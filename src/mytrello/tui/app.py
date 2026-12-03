@@ -25,7 +25,13 @@ from mytrello.tui.proposal_desk import ProposalDesk
 from mytrello.tui.screen_text import ScreenPublisher
 from mytrello.tui.watcher import BoardWatcher
 from mytrello.undo.store import UndoStore
-from mytrello.wiring import Ports, open_board, session_bridge, undo_store
+from mytrello.wiring import (
+    Ports,
+    open_board,
+    session_bridge,
+    trash_store,
+    undo_store,
+)
 
 POLL_SECONDS = 1.0
 SCREEN_SECONDS = 0.2
@@ -61,6 +67,7 @@ class UiSession:
     watcher: BoardWatcher
     bridge: SessionBridge
     undo: UndoStore
+    trash: UndoStore
     clock: Clock
     stopwatch: Stopwatch = field(default_factory=MonotonicStopwatch)
 
@@ -150,7 +157,7 @@ class MytrelloApp(App[None]):
         parts = BoardViewParts(
             self._prompts, card_views, self._publisher, self.copilot, session.undo
         )
-        actions = board_actions(registry, board_collectors())
+        actions = board_actions(registry, board_collectors(), session.trash)
         return BoardScreen(controller, actions, parts)
 
 
@@ -163,7 +170,8 @@ def ui_session(root: Path, ports: Ports, report: CollectedProblems) -> UiSession
     undo = undo_store(root, ports)
     watcher = BoardWatcher(root, (*bridge.watched_files, undo.watched_file))
     board = open_board(root, ports)
-    return UiSession(board, report, watcher, bridge, undo, ports.clock)
+    trash = trash_store(root, ports)
+    return UiSession(board, report, watcher, bridge, undo, trash, ports.clock)
 
 
 def run_ui(root: Path) -> None:
