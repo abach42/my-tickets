@@ -78,7 +78,10 @@ class CliBinding:
 
 @dataclass(frozen=True)
 class CommandSpec:
-    """Registry entry: everything the surfaces need to offer and run a command."""
+    """Registry entry: everything the surfaces need to offer and run a command.
+
+    `is_answer` marks answers to the human's AI tasks (07 §7.5: always allowed).
+    """
 
     name: str
     help: str
@@ -90,6 +93,7 @@ class CommandSpec:
     aliases: tuple[str, ...] = ()
     shortcut: str | None = None
     cli: CliBinding | None = None
+    is_answer: bool = False
 
 
 class Arguments:
@@ -97,6 +101,10 @@ class Arguments:
 
     def __init__(self, values: Mapping[str, ArgumentValue]) -> None:
         self._values = dict(values)
+
+    def values(self) -> Mapping[str, ArgumentValue]:
+        """All given values by parameter name."""
+        return dict(self._values)
 
     def text(self, name: str) -> str:
         """A required text argument."""

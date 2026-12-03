@@ -8,7 +8,9 @@ from dataclasses import dataclass, replace
 
 from rich.text import Text
 
-from mytrello.tui.card_render import CardLook, render_card
+from mytrello.domain.card import Card
+from mytrello.tui.card_render import CardLook, new_card_lines, render_card
+from mytrello.tui.ghosts import card_ghost, card_proposals, is_placed_on_top, new_cards
 from mytrello.tui.layout import Column, LaneWindow, WidthRequest, lane_window
 from mytrello.tui.snapshot import BoardSnapshot, LaneView
 from mytrello.tui.view_state import (
@@ -103,9 +105,17 @@ class _Painter:
 
     def card_heights(self, view: LaneView, width: int) -> list[int]:
         """Rows each shown card of the lane takes, including the gap below it."""
-        look = CardLook(width, is_selected=False, settings=self.snapshot.settings)
         cards = shown_cards(view, self.state)
-        return [len(render_card(card, look)) + CARD_GAP for card in cards]
+        return [
+            len(render_card(card, self.look(card, width, False))) + CARD_GAP
+            for card in cards
+        ]
+
+    def look(self, card: Card, width: int, is_selected: bool) -> CardLook:
+        """How the card is drawn, with the ghosts of the AI's proposals for it."""
+        proposals = card_proposals(self.snapshot.proposals, card)
+        ghosts = tuple(card_ghost(proposal.command) for proposal in proposals)
+        return CardLook(width, is_selected, self.snapshot.settings, ghosts)
 
     def lines(self, area: Area) -> list[Text]:
         """All lines of the board area."""
@@ -133,11 +143,24 @@ class _Painter:
         if column.lane == self.selected:
             selected = card_index(self.state, view)
         top = self.state.top(view.lane.name)
+        above, below = self.new_card_ghosts(view, column.width)
         lines: list[Text] = []
+        if top == 0:
+            lines.extend(above)
         for index, card in enumerate(shown_cards(view, self.state)[top:], top):
-            look = CardLook(column.width, index == selected, self.snapshot.settings)
+            look = self.look(card, column.width, index == selected)
             lines.extend([*render_card(card, look), Text()])
-        return lines
+        return [*lines, *below]
+
+    def new_card_ghosts(
+        self, view: LaneView, width: int
+    ) -> tuple[list[Text], list[Text]]:
+        """Faint proposed new cards of the lane: those placed on top, the others."""
+        placed: dict[bool, list[Text]] = {True: [], False: []}
+        for proposal in new_cards(self.snapshot.proposals, view.lane.name):
+            lines = [*new_card_lines(proposal, width), Text()]
+            placed[is_placed_on_top(proposal)].extend(lines)
+        return placed[True], placed[False]
 
     def top_border(self, window: LaneWindow) -> Text:
         """Top border with the lane headers."""

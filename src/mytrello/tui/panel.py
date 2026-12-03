@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from rich.text import Text
 
 from mytrello.tui.actions import TuiAction
+from mytrello.tui.context import BoardAccess
 from mytrello.tui.keys import display_key, display_pair
 
 CELL_WIDTH = 36
@@ -80,3 +81,11 @@ def _entry(
     if pair is None:
         return PanelEntry(display_key(first), action.info.title)
     return PanelEntry(display_pair(first, str(shortcuts[pair.second])), pair.title)
+
+
+def offered_actions(
+    actions: Sequence[TuiAction], board: BoardAccess
+) -> list[TuiAction]:
+    """The actions as the panel offers them now (hidden ones left out)."""
+    offers = [action.offered(board) for action in actions]
+    return [offer for offer in offers if offer is not None]

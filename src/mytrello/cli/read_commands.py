@@ -13,6 +13,7 @@ from mytrello.cli.listing import (
     text_lines,
 )
 from mytrello.cli.session import Session
+from mytrello.core.autonomy import autonomy_of
 from mytrello.core.board import Board
 from mytrello.core.registry import Arguments
 from mytrello.domain.card_filter import CardFilter
@@ -98,7 +99,7 @@ class ContextCommand(ReadCommand):
 
 
 def _lane_meaning(lane: Lane) -> list[str]:
-    return [f"## {lane.name}", *text_lines(lane.meaning)]
+    return [f"## {lane.name} (ai: {autonomy_of(lane)})", *text_lines(lane.meaning)]
 
 
 class BoardCommand(ReadCommand):

@@ -150,7 +150,12 @@ def test_context_starts_with_the_actor(mt: Mt) -> None:
 def test_context_lists_lanes_labels_and_ai_rules(mt: Mt) -> None:
     lines = mt.ok("context")
 
-    assert {"## Backlog", "## Done", "bug: red", "# AI rules"} <= set(lines)
+    assert {
+        "## Backlog (ai: act)",
+        "## Done (ai: act)",
+        "bug: red",
+        "# AI rules",
+    } <= set(lines)
     assert lines[-1].startswith("7. Prefer the CLI.")
 
 

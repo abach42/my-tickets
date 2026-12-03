@@ -18,7 +18,8 @@ from mytrello.tui.board_actions import PAIRS
 from mytrello.tui.board_render import Area
 from mytrello.tui.context import Prompts, ScreenContext
 from mytrello.tui.controller import BoardController, Move
-from mytrello.tui.panel import panel_entries, render_panel
+from mytrello.tui.panel import offered_actions, panel_entries, render_panel
+from mytrello.tui.screen_text import ScreenPublisher, screen_text
 from mytrello.tui.snapshot import BoardSnapshot, card_reference
 from mytrello.tui.view_state import ViewState, step_card, step_lane
 
@@ -74,6 +75,7 @@ class BoardViewParts:
 
     prompts: Prompts
     card_views: CardViews
+    publisher: ScreenPublisher
 
 
 class BoardScreen(Screen[None]):
@@ -91,12 +93,15 @@ class BoardScreen(Screen[None]):
         super().__init__()
         self._controller = controller
         self._card_views = parts.card_views
+        self._publisher = parts.publisher
+        self._active_action = ""
+        self._width = 0
         self._actions = tuple(actions)
         self._keys = {
             action.info.shortcut: action for action in actions if action.info.shortcut
         }
         self._action_context = ScreenContext(
-            parts.prompts, controller, self, self._actions
+            parts.prompts, controller, self, self._actions, controller
         )
 
     def compose(self) -> ComposeResult:
@@ -110,18 +115,28 @@ class BoardScreen(Screen[None]):
         self.reload()
 
     def on_mount(self) -> None:
-        """Show the status line right away."""
+        """Show the status line right away; the AI reads this view."""
+        self._publisher.show(self)
         self._refresh_view()
 
     def on_screen_resume(self) -> None:
         """Back from the card view or an overlay: show the current files."""
+        self._publisher.show(self)
         self.reload()
 
     def on_resize(self, event: events.Resize) -> None:
         """The panel adapts its columns to the width."""
-        entries = panel_entries(self._actions, PAIRS)
-        lines = render_panel(entries, event.size.width)
-        self.query_one(f"#{PANEL_ID}", Static).update(LINE_BREAK.join(lines))
+        self._width = event.size.width
+        self._refresh_view()
+
+    def screen_text(self) -> str:
+        """The board view as `screen.txt` (07 §7.3)."""
+        editor = ""
+        if self._active_action and self.app.screen is not self:
+            editor = self._active_action
+        controller = self._controller
+        lines = [*controller.board_lines(), controller.status(), *self._panel()]
+        return screen_text(controller.focus(editor), lines)
 
     def on_key(self, event: events.Key) -> None:
         """Run the action of the key, or move the selection."""
@@ -178,12 +193,20 @@ class BoardScreen(Screen[None]):
         return self._controller.state
 
     async def _perform(self, action: TuiAction) -> None:
+        self._active_action = action.info.name
         try:
             await action.run(self._action_context)
         except MytrelloError as error:
             self._action_context.prompts.tell(str(error))
+        finally:
+            self._active_action = ""
         self._refresh_view()
+
+    def _panel(self) -> list[Text]:
+        offered = offered_actions(self._actions, self._controller)
+        return render_panel(panel_entries(offered, PAIRS), self._width)
 
     def _refresh_view(self) -> None:
         self.query_one(BoardCanvas).refresh()
         self.query_one(f"#{STATUS_ID}", Static).update(self._controller.status())
+        self.query_one(f"#{PANEL_ID}", Static).update(LINE_BREAK.join(self._panel()))

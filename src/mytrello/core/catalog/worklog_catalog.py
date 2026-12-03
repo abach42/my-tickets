@@ -44,6 +44,7 @@ def _task_state(name: str, state: TaskState) -> CommandSpec:
         surfaces=surfaces,
         aliases=("ai task", "state", "ki", "status"),
         cli=CliBinding("task-state", str(state)),
+        is_answer=True,
     )
 
 
@@ -88,6 +89,7 @@ WORKLOG_COMMANDS = (
         actors=AI_ONLY,
         aliases=("reply", "answer", "antwort"),
         cli=CliBinding("reply"),
+        is_answer=True,
     ),
     _task_state("Card: Close AI task", TaskState.DONE),
     _task_state("Card: Reject AI task", TaskState.REJECTED),

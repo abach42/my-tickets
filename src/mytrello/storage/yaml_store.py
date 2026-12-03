@@ -70,7 +70,7 @@ class RuamelDocumentStore(DocumentStore):
 
     @override
     def write(self, path: Path, document: YamlDocument) -> None:
-        _replace_atomically(path, self.render(document).encode(ENCODING))
+        replace_atomically(path, self.render(document).encode(ENCODING))
 
     @override
     def render(self, document: YamlDocument) -> str:
@@ -117,7 +117,8 @@ def _location(path: Path, error: MarkedYAMLError) -> FileLocation:
     return FileLocation(path, mark.line + 1, mark.column + 1)
 
 
-def _replace_atomically(path: Path, content: bytes) -> None:
+def replace_atomically(path: Path, content: bytes) -> None:
+    """Write the file through a temporary file and an atomic replace (04 §4.3)."""
     with tempfile.NamedTemporaryFile(
         "wb", dir=path.parent, prefix=TEMP_PREFIX, suffix=TEMP_SUFFIX, delete=False
     ) as temporary:

@@ -5,6 +5,7 @@ from collections.abc import Sequence
 
 from mytrello.cli.command import CliCommand
 from mytrello.cli.console import Console
+from mytrello.cli.copilot_commands import copilot_commands
 from mytrello.cli.help_command import HelpCommand
 from mytrello.cli.parser import (
     BOARD,
@@ -53,6 +54,7 @@ def cli_commands() -> list[CliCommand]:
         *read_commands(),
         *registry_commands(build_registry()),
         UiCommand(launch_ui),
+        *copilot_commands(),
     ]
     return [*commands, HelpCommand(commands)]
 

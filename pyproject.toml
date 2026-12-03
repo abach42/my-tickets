@@ -62,6 +62,7 @@ max-statements = 15
 "tests/**" = ["D", "PLR2004"]
 # YAML adapter boundary: the only place where Any is allowed (09 §9.4).
 "src/mytrello/storage/**" = ["ANN401"]
+"src/mytrello/session/documents.py" = ["ANN401"]
 
 [tool.mypy]
 strict = true

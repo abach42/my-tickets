@@ -1,6 +1,7 @@
 """Test doubles and helpers shared by the tests."""
 
 from collections.abc import Sequence, Set
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from mytrello.core.board import Board
@@ -11,6 +12,9 @@ from mytrello.domain.actor import Actor
 from mytrello.domain.card import Card
 from mytrello.domain.card_id import CardId, IdGenerator
 from mytrello.domain.timestamp import Clock, Timestamp
+from mytrello.session.bridge import SessionBridge
+from mytrello.session.files import SessionFiles
+from mytrello.storage.yaml_store import RuamelDocumentStore
 
 START = Timestamp("2026-12-02 10:15")
 
@@ -21,6 +25,17 @@ class FixedClock(Clock):
 
     def now(self) -> Timestamp:
         return self.current
+
+
+class FixedTicker:
+    def __init__(self) -> None:
+        self.current = datetime(2026, 12, 2, 10, 15, 0)
+
+    def now(self) -> datetime:
+        return self.current
+
+    def advance(self, seconds: float) -> None:
+        self.current += timedelta(seconds=seconds)
 
 
 class SequenceIds(IdGenerator):
@@ -78,3 +93,8 @@ def titles(board: Board, lane: str) -> list[str]:
 
 def raw(path: Path) -> str:
     return path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+
+
+def bridge_of(root: Path, ticker: FixedTicker) -> SessionBridge:
+    files = SessionFiles(root / ".mt", RuamelDocumentStore())
+    return SessionBridge(files, ticker)

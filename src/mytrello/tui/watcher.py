@@ -1,6 +1,6 @@
 """File watching: the board view reloads when files change on disk (Observer)."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Protocol
 
@@ -36,10 +36,11 @@ class BoardWatcher(ChangeSource):
     files, so one scan per second is cheap.
     """
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, extra: Sequence[Path] = ()) -> None:
         self._root = root
+        self._extra = tuple(extra)
         self._listeners: list[ChangeListener] = []
-        self._last = fingerprint(root)
+        self._last = fingerprint(root, self._extra)
 
     def subscribe(self, listener: ChangeListener) -> None:
         """Register a listener."""
@@ -51,7 +52,7 @@ class BoardWatcher(ChangeSource):
 
     def poll(self) -> None:
         """Scan the board; tell every listener if anything changed since last time."""
-        current = fingerprint(self._root)
+        current = fingerprint(self._root, self._extra)
         if current == self._last:
             return
         self._last = current
@@ -59,9 +60,13 @@ class BoardWatcher(ChangeSource):
             listener.on_board_changed()
 
 
-def fingerprint(root: Path) -> frozenset[Stamp]:
-    """Path, modification time and size of every board file and directory."""
-    return frozenset(_stamps(root))
+def fingerprint(root: Path, extra: Sequence[Path] = ()) -> frozenset[Stamp]:
+    """Path, modification time and size of every board file and directory.
+
+    `.mt` is skipped except for the `extra` files (the session's proposals).
+    """
+    stamps = [_stamp(path, str(path)) for path in extra]
+    return frozenset([*_stamps(root), *(stamp for stamp in stamps if stamp)])
 
 
 def _stamps(root: Path) -> Iterator[Stamp]:

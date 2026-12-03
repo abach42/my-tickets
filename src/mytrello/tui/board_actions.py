@@ -17,6 +17,13 @@ from mytrello.tui.actions import (
 )
 from mytrello.tui.collectors import Collectors
 from mytrello.tui.composites import label_toggle, urgent_switch
+from mytrello.tui.copilot_actions import (
+    ACCEPT,
+    NEXT,
+    REJECT,
+    board_scope,
+    copilot_actions,
+)
 from mytrello.tui.panel import KeyPair
 from mytrello.tui.view_actions import (
     ai_tasks,
@@ -123,6 +130,9 @@ PANEL_ORDER = (
     "Board: Check",
     "App: Quit",
     "Lane: Set AI autonomy…",
+    ACCEPT.name,
+    REJECT.name,
+    NEXT.name,
 )
 
 
@@ -135,7 +145,8 @@ def board_actions(registry: CommandRegistry, collectors: Collectors) -> list[Tui
     ]
     by_name = {action.info.name: action for action in registered}
     composites = _composites([by_name[name] for name in LABEL_COMMANDS])
-    return _in_panel_order([*VIEW_ACTIONS, *composites, *registered])
+    copilot = copilot_actions(board_scope)
+    return _in_panel_order([*VIEW_ACTIONS, *composites, *registered, *copilot])
 
 
 def panel_title(spec: CommandSpec) -> str:

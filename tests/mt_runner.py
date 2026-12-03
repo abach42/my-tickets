@@ -4,7 +4,7 @@ import io
 from dataclasses import dataclass
 from pathlib import Path
 
-from helpers import FixedClock, RecordingOpener, SequenceIds
+from helpers import FixedClock, FixedTicker, RecordingOpener, SequenceIds
 from mytrello.cli.console import Console
 from mytrello.cli.main import run
 from mytrello.cli.session import TextProblemReport
@@ -29,6 +29,7 @@ class Mt:
         self.cwd = cwd
         self.clock = clock
         self.ids = SequenceIds()
+        self.ticker = FixedTicker()
         self.environment: dict[str, str] = {}
 
     def __call__(self, *argv: str, stdin: str = "") -> Result:
@@ -39,6 +40,7 @@ class Mt:
             opener=RecordingOpener(),
             clock=self.clock,
             ids=self.ids,
+            ticker=self.ticker,
         )
         code = run(argv, console, ports)
         return Result(code, out.getvalue(), err.getvalue())

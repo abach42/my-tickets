@@ -74,6 +74,7 @@ ai_cursor: P3XA
 - Deixis: when the human says "this card", "this lane", "the selected one", the AI resolves it via
   `selected_card` / `open_card` / `selected_lane`.
 
+Lines are stored without trailing blanks; ghost and cursor markers as in 7.4 (D-52).
 `mt screen` prints the file. `mt screen --head` prints only the header (cheapest way to know the focus).
 
 ## 7.4 Block 2 — Ghost proposals
@@ -81,13 +82,16 @@ ai_cursor: P3XA
 A proposal is a registry command with arguments that is **not executed yet**, plus a reason.
 
 ```yaml
-- id: P3
-  at: "2026-12-02 14:05"
-  state: pending            # pending | accepted | rejected | expired | failed
-  command: move             # registry command name (CLI name)
-  card: K7Q2
-  args: {lane: Done}
-  reason: Last comment says the fix is deployed.
+proposals:
+  - id: P3
+    at: "2026-12-02 14:05"
+    state: pending            # pending | accepted | rejected | expired | failed
+    command: "Card: Move to lane…"   # registry command name (D-51)
+    card: K7Q2
+    args:
+      lane: Done
+    reason: Last comment says the fix is deployed.
+    error: ...                # only when failed or expired
 ```
 
 Created with:
@@ -100,7 +104,9 @@ mt propose - new "Release notes 4.3" --lane Backlog --reason "..."
 ```
 
 Any write command of the registry can be proposed (except delete commands). The tool validates
-the command when the proposal is created (`ERR:` if it could never run) and again when it is accepted.
+the command when the proposal is created (`ERR:` if it could never run or would change nothing) and
+again when it is accepted. `mt propose` prints `OK P3 proposed: move K7Q2 Done`; a call that runs
+several registry commands (`label +bug -review`) creates one proposal per command (D-51).
 
 ### Rendering (faint, AI color purple, italic where the terminal supports it)
 
@@ -114,6 +120,7 @@ the command when the proposal is created (`ERR:` if it could never run) and agai
 | `note`, `desc` | In the card view: faint worklog block / faint description block, header `AI proposal` |
 | `lane-meaning` | Faint text in the lane meaning view |
 
+- Exact markers and placement: D-52 (`lane-meaning` has no ghost; *AI: Show proposals* lists it).
 - The board status line shows the number of pending proposals: `AI: 3 proposals`.
 - The status line of the selected card shows the reason of its proposal.
 
@@ -150,7 +157,9 @@ ai: act                     # act | propose | none   (default: act)
 
 - Applies to **all** AI writes, not only in the co-pilot mode. Default `act` keeps D-14 unchanged.
 - The level of the lane the card is in **before** the command counts; for `new` and `move` the target
-  lane must also not be `none`.
+  lane must also not be `none`. A command without a card (`new`, `lane-meaning`) counts against the
+  lane it names, so a direct `new` into a `propose` lane is rejected (D-50). A lane whose `.lane.yaml`
+  is broken counts as `none`.
 - Always allowed regardless of the level: `reply` to the human's AI tasks, and `task-state` on them
   (the human asked explicitly).
 - Accepting a proposal is a human action and is always allowed.

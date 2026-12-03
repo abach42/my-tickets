@@ -45,7 +45,7 @@ is needed. Each phase ends with running, tested code and an updated status table
 | 2 | done | 2026-12-02 | CLI `mt` generated from the registry; 340 tests; ruff, mypy --strict, AST rule test green. D-44, D-45. |
 | 3 | done | 2026-12-02 | TUI board view `mt ui` (Textual); 469 tests incl. pilot tests at 110 columns; ruff, mypy --strict, AST rule test green. D-46–D-48. |
 | 4 | done | 2026-12-02 | TUI card view and editor; 514 tests incl. pilot tests for worklog rendering and Ask AI; ruff, mypy --strict, AST rule test green. D-49. |
-| 5a | not started | | |
+| 5a | done | 2026-12-03 | Session bridge, `screen.txt`, `mt screen/propose/proposals`, ghosts, `Tab`/`Del`/`.`, lane autonomy for all AI writes; 593 tests; ruff, mypy --strict, AST rule test green. D-50–D-52. |
 | 5b | not started | | |
 
 ## Handover notes
@@ -237,3 +237,44 @@ Tests: `tests/tui/test_worklog_render.py`, `test_card_page.py`, `test_pilot_card
 - The editor prompt shows the registry help of `text` (`text; '-' reads it from stdin`), which is
   CLI wording; a TUI-specific prompt text per parameter would be nicer.
 - The panel key column is 9 cells; `↑↓ PgUp/Dn` is one cell wider and shifts its title by one.
+
+### After phase 5a
+
+**Module layout** (new or changed):
+
+| Module | Content |
+|--------|---------|
+| `core/pipeline.py` | `Mode` (`run` / `propose` / `approved`), `Target` (card and lane of the arguments), `Invocation.target/mode/is_answer`; `Command.rehearse` (validate, authorise, stage — nothing written); `WriteCommand.execute` = rehearse + snapshot + persist + notify. Queries derive from `Query`. |
+| `core/autonomy.py` | `LaneAutonomyCheck` (Chain of Responsibility, wired after `ActorCheck` in `wiring.board_at`), `AutonomyLevel` strategies `ActLevel` / `ProposeLevel` / `NoneLevel`, `autonomy_of(lane)` (broken lane → `none`). |
+| `core/board.py` | `Board.approve(name, args)` (accepted proposal: actor `ai`, mode approved), `Board.try_out(name, args, mode)` (rehearsal; raises `NoChangeError` if nothing would change). `CommandSpec.is_answer` marks `reply` / `task-state`. |
+| `session/` | `proposal` (`Proposal`, `ProposedCommand`, `ProposalState`, ids `P<n>`), `heartbeat` (`SessionInfo`, `Ticker`, 2 s / 10 s), `documents` (YAML adapter of `session.yaml` / `proposals.yaml`), `files` (`SessionFiles`), `bridge` (`SessionBridge`, Mediator: open/beat/close/publish_screen for the TUI, screen/propose/proposals for the AI, `settle(Verdict)`), `proposal_text` (`proposal_line`). |
+| `wiring.py` | `Ports.ticker`; `session_bridge(root, ports)`. |
+| `cli/copilot_commands.py` | `screen`, `propose`, `proposals`; `ensure_ai`; `propose` parses the inner command with the generated registry subcommands and a `RecordingSession` (`cli/session.py`, `Session.recorder()`), resolves the card to its id, `try_out` as `propose`. |
+| `tui/ghosts.py` | `CardGhost` and the ghost per registry command (dispatch table), `card_proposals`, `lane_proposals`, `new_cards`, `proposal_blocks` (card view). `card_render.CardLook.ghosts`, `card_render.new_card_lines`; `board_render._Painter.look` / `new_card_ghosts`. |
+| `tui/proposal_desk.py` | `ProposalDesk`: pending, `expire_stale`, accept (failed → `failed` + error), reject. |
+| `tui/copilot_actions.py` | `Tab` / `Del` (`DecideAction`, scope `board_scope` / `card_scope`), `.` (`NextProposalAction`), *AI: Show proposals*. `TuiAction.offered(board)` hides actions from the panel (`panel.offered_actions`); `RetitledAction` shows `1/3`. |
+| `tui/screen_text.py` | `Focus` (header), `screen_text`, `ScreenPublisher` (200 ms poll, writes on change); both screens implement `screen_text()` and register with `publisher.show(self)` on mount/resume. |
+| `tui/controller.py` | `BoardModel(board, report, desk)`; `BoardController` is also `ProposalAccess` (accept/reject), `focus(editor)`, `root`; reload expires stale proposals and puts pending ones into `BoardSnapshot.proposals`. |
+| `tui/app.py` | `UiSession.bridge`; timers for watcher (1 s), heartbeat (2 s), screen (0.2 s); `run_ui` opens the session (refuses a live one) and closes it in `finally`. `BoardWatcher(root, extra)` also watches `proposals.yaml`. |
+
+Tests: `tests/core/test_lane_autonomy.py`, `tests/cli/test_cli_copilot.py`, `tests/session/test_bridge.py`,
+`tests/tui/test_pilot_copilot.py`; helpers `FixedTicker`, `bridge_of`; `ui_driver.running_ui` opens and
+closes the session; `Mt.ticker`.
+
+**For phase 5b.**
+- `mt act` can reuse `proposed_commands(line, session)` from `cli/copilot_commands.py` (same parsing,
+  card resolution) and then queue the commands in `actions.yaml` through `SessionBridge` (add the queue
+  there; ids `A<n>`). The TUI runs them with `Board.run(..., Actor.AI)` — autonomy applies (mode `run`).
+- `SessionInfo.is_ai_paused` already exists in `session.yaml` (always `false` so far).
+- The AI cursor: `Focus.ai_cursor` is in the header (always `none`); `CardLook` needs a cursor flag
+  next to `is_selected` (`▶◆`), set from the last proposal/action card.
+- Undo: plug a `Snapshotter` into `Ports.snapshots`; it gets the `Invocation` (actor `ai`, any mode
+  incl. `approved`) and the staged `Changeset`.
+- `?`, `z`, *Undo action…*, *Resume* go into `copilot_actions`; use `offered()` for their panel visibility.
+- The 7.10 AI rules for `mt context` are not added yet.
+
+**Known gaps / notes.**
+- `.` jumps only to cards; card-less proposals (`new`, `lane-meaning`) are reached by selecting the lane
+  (`Tab` takes them when the selected card has none) or via *AI: Show proposals*.
+- A broken `proposals.yaml` (hand-edited) raises on reload; the tool itself always writes it valid.
+- Killing the TUI leaves `.mt/session/`; the next start replaces it once the heartbeat is older than 10 s.

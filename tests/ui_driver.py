@@ -8,7 +8,7 @@ from textual.pilot import Pilot
 from textual.screen import Screen
 from textual.widgets import Static
 
-from helpers import FixedClock, RecordingOpener, SequenceIds
+from helpers import FixedClock, FixedTicker, RecordingOpener, SequenceIds
 from mytrello.core.board import Board
 from mytrello.tui.app import MytrelloApp, UiSession, ui_session
 from mytrello.tui.board_screen import BoardCanvas, BoardScreen
@@ -88,11 +88,21 @@ async def running_ui(
 ) -> AsyncIterator[Ui]:
     report = CollectedProblems()
     opener = RecordingOpener()
-    ports = Ports(report=report, opener=opener, clock=FixedClock(), ids=SequenceIds())
+    ports = Ports(
+        report=report,
+        opener=opener,
+        clock=FixedClock(),
+        ids=SequenceIds(),
+        ticker=FixedTicker(),
+    )
     session = ui_session(root, ports, report)
+    session.bridge.open(4711)
     app = MytrelloApp(session)
-    async with app.run_test(size=size) as pilot:
-        await pilot.pause()
-        ui = Ui(app, pilot, session)
-        ui.opener = opener
-        yield ui
+    try:
+        async with app.run_test(size=size) as pilot:
+            await pilot.pause()
+            ui = Ui(app, pilot, session)
+            ui.opener = opener
+            yield ui
+    finally:
+        session.bridge.close()

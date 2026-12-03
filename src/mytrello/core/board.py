@@ -1,14 +1,15 @@
 """The core API for CLI and TUI (Facade)."""
 
+from dataclasses import replace
 from pathlib import Path
 
 from mytrello.core.events import WriteListener
 from mytrello.core.inspection import BoardInspector
-from mytrello.core.pipeline import Invocation, Problem, Services
-from mytrello.core.registry import Arguments, CommandRegistry
+from mytrello.core.pipeline import Command, Invocation, Mode, Problem, Services, Target
+from mytrello.core.registry import Arguments, CommandRegistry, CommandSpec
 from mytrello.domain.actor import Actor
 from mytrello.domain.card import Card
-from mytrello.domain.errors import InvalidValueError
+from mytrello.domain.errors import InvalidValueError, NoChangeError
 from mytrello.domain.lane import Lane
 from mytrello.domain.settings import BoardSettings
 
@@ -32,9 +33,24 @@ class Board:
 
     def run(self, name: str, arguments: Arguments, actor: Actor) -> None:
         """Run a registry command as the given actor; every write goes through here."""
-        spec = self._registry.spec(name)
-        invocation = Invocation(actor, spec.name, spec.actors)
-        spec.build(arguments).execute(invocation, self._services)
+        command, invocation = self._prepared(name, arguments, actor)
+        command.execute(invocation, self._services)
+
+    def approve(self, name: str, arguments: Arguments) -> None:
+        """Run a proposal of the AI the human accepted: written by `ai`, any lane."""
+        command, invocation = self._prepared(name, arguments, Actor.AI)
+        command.execute(replace(invocation, mode=Mode.APPROVED), self._services)
+
+    def try_out(self, name: str, arguments: Arguments, mode: Mode) -> None:
+        """Check a command of the AI without writing anything.
+
+        Raises if it could not run, or if it would change nothing.
+        """
+        command, invocation = self._prepared(name, arguments, Actor.AI)
+        changes = command.rehearse(replace(invocation, mode=mode), self._services)
+        if changes.operations:
+            return
+        raise NoChangeError(f"{name} would change nothing: {changes.summary}")
 
     def subscribe(self, listener: WriteListener) -> None:
         """Be told about every completed write."""
@@ -74,3 +90,14 @@ class Board:
     def problems(self) -> list[Problem]:
         """Everything `check` reports."""
         return BoardInspector(self._services).problems()
+
+    def _prepared(
+        self, name: str, arguments: Arguments, actor: Actor
+    ) -> tuple[Command, Invocation]:
+        spec = self._registry.spec(name)
+        return spec.build(arguments), _invocation(spec, arguments, actor)
+
+
+def _invocation(spec: CommandSpec, arguments: Arguments, actor: Actor) -> Invocation:
+    target = Target(arguments.optional_text("card"), arguments.optional_text("lane"))
+    return Invocation(actor, spec.name, spec.actors, target, is_answer=spec.is_answer)

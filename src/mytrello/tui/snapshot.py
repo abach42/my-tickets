@@ -7,6 +7,7 @@ from mytrello.core.board import Board
 from mytrello.domain.card import Card
 from mytrello.domain.lane import Lane
 from mytrello.domain.settings import BoardSettings
+from mytrello.session.proposal import Proposal
 
 
 @dataclass(frozen=True)
@@ -20,10 +21,11 @@ class LaneView:
 
 @dataclass(frozen=True)
 class BoardSnapshot:
-    """Immutable picture of the board: lanes in display order and the settings."""
+    """Immutable picture of the board: lanes, settings and pending AI proposals."""
 
     lanes: tuple[LaneView, ...]
     settings: BoardSettings
+    proposals: tuple[Proposal, ...] = ()
 
     def all_cards(self) -> Iterator[Card]:
         """Every card of every lane, lane by lane."""

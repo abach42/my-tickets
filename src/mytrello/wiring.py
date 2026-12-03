@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import override
 
+from mytrello.core.autonomy import LaneAutonomyCheck
 from mytrello.core.board import Board
 from mytrello.core.cards import CardRepository
 from mytrello.core.catalog import build_registry
@@ -22,8 +23,12 @@ from mytrello.core.registry import Arguments
 from mytrello.core.repository import BoardRepository
 from mytrello.domain.actor import Actor
 from mytrello.domain.card_id import IdGenerator, RandomIdGenerator
+from mytrello.domain.checks import chain
 from mytrello.domain.lane import FIXED_LANES
 from mytrello.domain.timestamp import Clock, SystemClock
+from mytrello.session.bridge import SessionBridge
+from mytrello.session.files import SessionFiles
+from mytrello.session.heartbeat import SystemTicker, Ticker
 from mytrello.storage.layout import BoardLayout
 from mytrello.storage.yaml_store import RuamelDocumentStore
 
@@ -47,17 +52,19 @@ class Ports:
     clock: Clock = field(default_factory=SystemClock)
     ids: IdGenerator = field(default_factory=lambda: RandomIdGenerator(random.Random()))
     snapshots: Snapshotter = field(default_factory=NoSnapshots)
+    ticker: Ticker = field(default_factory=SystemTicker)
 
 
 def board_at(root: Path, ports: Ports) -> Board:
     """A board facade for the given root, which need not be a board yet (`init`)."""
     board = BoardRepository(BoardLayout(root), RuamelDocumentStore())
+    cards = CardRepository(board)
     services = Services(
         board=board,
-        cards=CardRepository(board),
+        cards=cards,
         clock=ports.clock,
         ids=ports.ids,
-        checks=ActorCheck(),
+        checks=chain([ActorCheck(), LaneAutonomyCheck(board, cards)]),
         snapshots=ports.snapshots,
         notifier=WriteNotifier(),
         report=ports.report,
@@ -74,3 +81,9 @@ def open_board(root: Path, ports: Ports) -> Board:
     if missing:
         board.run(INIT_COMMAND, Arguments({}), Actor.HUMAN)
     return board
+
+
+def session_bridge(root: Path, ports: Ports) -> SessionBridge:
+    """The co-pilot session bridge of the board at `root` (07 §7.2)."""
+    files = SessionFiles(BoardLayout(root).tool_directory, RuamelDocumentStore())
+    return SessionBridge(files, ports.ticker)

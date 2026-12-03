@@ -7,6 +7,8 @@ from rich.text import Text
 
 from mytrello.domain.card import Card
 from mytrello.domain.settings import BoardSettings, LabelColor
+from mytrello.session.proposal import Proposal
+from mytrello.tui.ghosts import GHOST_STYLE, TITLE, CardGhost
 
 PREFIX_WIDTH = 3
 MAX_TITLE_LINES = 3
@@ -33,11 +35,17 @@ LABEL_STYLES = {
 
 @dataclass(frozen=True)
 class CardLook:
-    """How a card is drawn: content width, selected or not, label colors."""
+    """How a card is drawn: width, selected or not, label colors, AI ghosts."""
 
     width: int
     is_selected: bool
     settings: BoardSettings
+    ghosts: tuple[CardGhost, ...] = ()
+
+    @property
+    def is_urgent_proposed(self) -> bool:
+        """Whether the AI proposes to mark the card urgent."""
+        return any(ghost.is_urgent for ghost in self.ghosts)
 
 
 def label_style(color: LabelColor) -> str:
@@ -50,6 +58,7 @@ def render_card(card: Card, look: CardLook) -> list[Text]:
     rows = title_rows(card.title, look.width - PREFIX_WIDTH)
     lines = [_title_line(_marks(card, look), rows[0], look)]
     lines.extend(_title_line(Text(" " * PREFIX_WIDTH), row, look) for row in rows[1:])
+    lines.extend(_proposed_titles(look))
     meta = _meta_line(card, look)
     if meta.cell_len > PREFIX_WIDTH:
         lines.append(meta)
@@ -71,10 +80,12 @@ def _marks(card: Card, look: CardLook) -> Text:
     selection = Text(" ")
     if look.is_selected:
         selection = Text(SELECTION_MARK, MARK_STYLE)
-    urgent = Text(" ")
+    urgent = Text("  ")
+    if look.is_urgent_proposed:
+        urgent = Text(URGENT_MARK + "?", GHOST_STYLE)
     if card.is_urgent:
-        urgent = Text(URGENT_MARK, URGENT_STYLE)
-    return Text.assemble(selection, urgent, " ")
+        urgent = Text(URGENT_MARK + " ", URGENT_STYLE)
+    return Text.assemble(selection, urgent)
 
 
 def _title_line(prefix: Text, row: str, look: CardLook) -> Text:
@@ -90,11 +101,34 @@ def _meta_line(card: Card, look: CardLook) -> Text:
         Text(label, label_style(look.settings.color_of(label))) for label in card.labels
     ]
     line.append_text(Text(" ").join(labels))
-    counters = _counters(card)
-    if counters.plain:
+    extras = [_counters(card), *(ghost.chip_text() for ghost in look.ghosts)]
+    for extra in extras:
+        if not extra.plain:
+            continue
         line.append(GAP)
-        line.append_text(counters)
+        line.append_text(extra)
     return line
+
+
+def _proposed_titles(look: CardLook) -> list[Text]:
+    width = look.width - PREFIX_WIDTH
+    titles = [ghost.title for ghost in look.ghosts if ghost.title]
+    return [
+        Text(" " * PREFIX_WIDTH) + Text(row, GHOST_STYLE)
+        for title in titles
+        for row in title_rows(f"→ {title}", width)
+    ]
+
+
+def new_card_lines(proposal: Proposal, width: int) -> list[Text]:
+    """A faint card for a proposed new card: `+?` and its wrapped title."""
+    title = proposal.command.arguments().optional_text(TITLE)
+    rows = title_rows(title, width - PREFIX_WIDTH)
+    lines = [Text(" +?", GHOST_STYLE) + Text(rows[0], GHOST_STYLE)]
+    lines.extend(Text(" " * PREFIX_WIDTH + row, GHOST_STYLE) for row in rows[1:])
+    for line in lines:
+        line.truncate(width, pad=True)
+    return lines
 
 
 def _counters(card: Card) -> Text:

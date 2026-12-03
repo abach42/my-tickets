@@ -5,12 +5,14 @@ from typing import override
 from mytrello.core.registry import Arguments
 from mytrello.domain.card import Card
 from mytrello.domain.errors import NotFoundError
-from mytrello.tui.context import BoardAccess
+from mytrello.session.proposal import Proposal
+from mytrello.tui.context import BoardAccess, ProposalAccess
 from mytrello.tui.controller import BoardController
-from mytrello.tui.snapshot import BoardSnapshot, LaneView, card_key
+from mytrello.tui.screen_text import Focus
+from mytrello.tui.snapshot import BoardSnapshot, LaneView, card_key, card_reference
 
 
-class CardController(BoardAccess):
+class CardController(BoardAccess, ProposalAccess):
     """The open card counts as selected; writes and reloads go to the board model."""
 
     def __init__(self, board: BoardController, key: str) -> None:
@@ -40,6 +42,21 @@ class CardController(BoardAccess):
     @override
     def run(self, command: str, arguments: Arguments) -> None:
         self._board.run(command, arguments)
+
+    @override
+    def accept(self, proposal: Proposal) -> None:
+        self._board.accept(proposal)
+
+    @override
+    def reject(self, proposal: Proposal) -> None:
+        self._board.reject(proposal)
+
+    def focus(self, editor: str) -> Focus:
+        """The focus header of `screen.txt` for the card view."""
+        card = self.card()
+        reference = card_reference(card)
+        root = self._board.root
+        return Focus("card", root, card.lane, reference, reference, editor=editor)
 
     def card(self) -> Card:
         """The open card; it may have been deleted in the meantime."""

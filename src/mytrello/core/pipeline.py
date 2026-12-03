@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Protocol, final, override
 
@@ -17,13 +18,36 @@ from mytrello.domain.timestamp import Clock
 from mytrello.storage.changeset import Changeset
 
 
+class Mode(StrEnum):
+    """Why a command runs: directly, as a proposal check, or as an accepted proposal."""
+
+    RUN = "run"
+    PROPOSE = "propose"
+    APPROVED = "approved"
+
+
+@dataclass(frozen=True)
+class Target:
+    """What a command works on: the card and the lane named in its arguments."""
+
+    card: str = ""
+    lane: str = ""
+
+
 @dataclass(frozen=True)
 class Invocation:
-    """Who runs which registry command, and which actors that command allows."""
+    """Who runs which registry command, on what, and which actors it allows.
+
+    `is_answer` marks commands that answer the human's AI tasks; lane autonomy
+    never blocks them (07 §7.5).
+    """
 
     actor: Actor
     command: str
     allowed: frozenset[Actor]
+    target: Target = Target()
+    mode: Mode = Mode.RUN
+    is_answer: bool = False
 
 
 class ActorCheck(Check[Invocation]):
@@ -108,6 +132,10 @@ class Command(Protocol):
         """Run the operation for the invoking actor."""
         ...
 
+    def rehearse(self, invocation: Invocation, services: Services) -> Changeset:
+        """Check and stage the operation without writing; raises if it fails."""
+        ...
+
 
 class WriteCommand(ABC, Command):
     """Template Method: validate, authorise, apply, snapshot, persist, notify.
@@ -119,14 +147,20 @@ class WriteCommand(ABC, Command):
     @final
     @override
     def execute(self, invocation: Invocation, services: Services) -> None:
-        self._validate()
-        services.checks.check(invocation)
-        changes = Changeset()
-        self._apply(WriteContext(invocation, services, changes))
+        changes = self.rehearse(invocation, services)
         services.snapshots.snapshot(invocation, changes)
         changes.persist(services.board.store)
         event = WriteEvent(invocation.actor, invocation.command, changes.summary)
         services.notifier.publish(event)
+
+    @final
+    @override
+    def rehearse(self, invocation: Invocation, services: Services) -> Changeset:
+        self._validate()
+        services.checks.check(invocation)
+        changes = Changeset()
+        self._apply(WriteContext(invocation, services, changes))
+        return changes
 
     def _validate(self) -> None:
         """Hook: check the arguments before anything is read; default accepts all."""

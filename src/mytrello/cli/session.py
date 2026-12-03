@@ -13,7 +13,8 @@ from mytrello.core.pipeline import Problem, ProblemReport
 from mytrello.core.registry import Arguments
 from mytrello.domain.actor import Actor
 from mytrello.domain.errors import InvalidValueError
-from mytrello.wiring import Ports, board_at, open_board
+from mytrello.session.bridge import SessionBridge
+from mytrello.wiring import Ports, board_at, open_board, session_bridge
 
 ACTOR_VARIABLE = "MT_ACTOR"
 CONFIRMATION = "OK"
@@ -104,9 +105,22 @@ class Session:
         """The board this call works on, read fresh from disk."""
         return self._listened(open_board(self.root(), self._ports))
 
+    @property
+    def ports(self) -> Ports:
+        """Clock, ids and the other ports of this call."""
+        return self._ports
+
+    def bridge(self) -> SessionBridge:
+        """The co-pilot session bridge of the board (07 §7.2)."""
+        return session_bridge(self.root(), self._ports)
+
     def run(self, command: str, arguments: Arguments) -> None:
         """Run a registry command on the board as the acting actor."""
         self.board().run(command, arguments, self.actor)
+
+    def recorder(self) -> "RecordingSession":
+        """The same call, but registry commands are recorded instead of run."""
+        return RecordingSession(self._console, self._options, self._ports)
 
     def run_at(self, root: Path, command: str, arguments: Arguments) -> None:
         """Run a registry command on a root that need not be a board yet (`init`)."""
@@ -119,3 +133,19 @@ class Session:
     def _listened(self, board: Board) -> Board:
         board.subscribe(self._confirmation)
         return board
+
+
+class RecordingSession(Session):
+    """A session that records registry commands instead of running them.
+
+    `mt propose` parses its command with the generated subcommands and gets
+    the registry commands they would run (Phase 2 handover).
+    """
+
+    def __init__(self, console: Console, options: SessionOptions, ports: Ports) -> None:
+        super().__init__(console, options, ports)
+        self.recorded: list[tuple[str, Arguments]] = []
+
+    @override
+    def run(self, command: str, arguments: Arguments) -> None:
+        self.recorded.append((command, arguments))

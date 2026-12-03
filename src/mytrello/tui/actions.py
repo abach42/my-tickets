@@ -2,13 +2,13 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import override
 
 from mytrello.core.registry import Arguments, ArgumentValue, CommandSpec
 from mytrello.domain.card import Card
 from mytrello.tui.collectors import NO_CARD, Collectors, collect_values
-from mytrello.tui.context import ActionContext, Choice
+from mytrello.tui.context import ActionContext, BoardAccess, Choice
 from mytrello.tui.snapshot import card_reference
 
 CARD_PARAM = "card"
@@ -45,6 +45,22 @@ class TuiAction(ABC):
     @abstractmethod
     async def run(self, context: ActionContext) -> None:
         """Carry out the action; asks the human through the context's prompts."""
+
+    def offered(self, _board: BoardAccess) -> "TuiAction | None":
+        """The action as the panel offers it now; None hides it from the panel."""
+        return self
+
+
+class RetitledAction(TuiAction):
+    """Decorator: the same action under another panel title (`… 1/3`)."""
+
+    def __init__(self, action: TuiAction, title: str) -> None:
+        super().__init__(replace(action.info, title=title))
+        self._action = action
+
+    @override
+    async def run(self, context: ActionContext) -> None:
+        await self._action.run(context)
 
 
 @dataclass(frozen=True)

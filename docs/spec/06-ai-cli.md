@@ -54,7 +54,7 @@ mt context
   # Description
   <board description>
   # Lanes
-  ## Backlog
+  ## Backlog (ai: act)                 # lane autonomy, 07 §7.5
   <lane meaning>
   ...
   # Labels

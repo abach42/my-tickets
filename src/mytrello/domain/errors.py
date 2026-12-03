@@ -33,6 +33,18 @@ class InvalidValueError(MytrelloError):
     """An argument has a value outside its allowed range."""
 
 
+class NoChangeError(MytrelloError):
+    """A proposed command would change nothing (e.g. the card is already there)."""
+
+
+class NoSessionError(MytrelloError):
+    """A co-pilot command needs a running TUI session, and there is none."""
+
+
+class SessionRunningError(MytrelloError):
+    """A second TUI would open a session on a board that already has one."""
+
+
 class BoardNotFoundError(MytrelloError):
     """No board root could be resolved."""
 

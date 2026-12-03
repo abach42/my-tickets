@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from mytrello.core.registry import Arguments
 from mytrello.domain.card import Card
+from mytrello.session.proposal import Proposal
 from mytrello.tui.snapshot import BoardSnapshot, LaneView
 
 if TYPE_CHECKING:
@@ -70,6 +71,18 @@ class BoardAccess(Protocol):
         ...
 
 
+class ProposalAccess(Protocol):
+    """The human's decisions on the AI's proposals; errors are told, not raised."""
+
+    def accept(self, proposal: Proposal) -> None:
+        """Run the proposed command (as the AI, approved by the human)."""
+        ...
+
+    def reject(self, proposal: Proposal) -> None:
+        """Turn the proposal down."""
+        ...
+
+
 class Navigation(Protocol):
     """View changes that do not touch the board files."""
 
@@ -121,6 +134,11 @@ class ActionContext(Protocol):
         """All actions of the current screen, for the command line."""
         ...
 
+    @property
+    def proposals(self) -> ProposalAccess:
+        """The AI's proposals."""
+        ...
+
 
 @dataclass(frozen=True)
 class ScreenContext:
@@ -130,3 +148,4 @@ class ScreenContext:
     board: BoardAccess
     view: Navigation
     actions: Sequence["TuiAction"]
+    proposals: ProposalAccess

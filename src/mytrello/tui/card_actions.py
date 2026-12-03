@@ -16,6 +16,13 @@ from mytrello.tui.actions import (
 from mytrello.tui.board_actions import CONFIRMED, in_order, panel_title
 from mytrello.tui.collectors import Collectors
 from mytrello.tui.composites import label_toggle, task_state, urgent_switch
+from mytrello.tui.copilot_actions import (
+    ACCEPT,
+    NEXT,
+    REJECT,
+    card_scope,
+    copilot_actions,
+)
 from mytrello.tui.panel import PanelEntry
 from mytrello.tui.view_actions import command_line
 
@@ -41,6 +48,9 @@ PANEL_ORDER = (
     "Card: Open file",
     COMMAND_LINE,
     BACK.name,
+    ACCEPT.name,
+    REJECT.name,
+    NEXT.name,
 )
 
 
@@ -56,7 +66,8 @@ def card_actions(registry: CommandRegistry, collectors: Collectors) -> list[TuiA
         ActionInfo(COMMAND_LINE, "Command line", "ctrl+p", "palette befehl"),
         command_line,
     )
-    return in_order([*registered, *composites, line], PANEL_ORDER)
+    copilot = copilot_actions(card_scope)
+    return in_order([*registered, *composites, line, *copilot], PANEL_ORDER)
 
 
 def with_scroll_hints(entries: Sequence[PanelEntry]) -> list[PanelEntry]:

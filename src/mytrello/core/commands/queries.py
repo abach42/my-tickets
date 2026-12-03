@@ -5,10 +5,20 @@ from typing import override
 
 from mytrello.core.inspection import BoardInspector
 from mytrello.core.pipeline import Command, Invocation, Services
+from mytrello.storage.changeset import Changeset
+
+
+class Query(Command):
+    """Command that only reads; rehearsing it checks the actor and stages nothing."""
+
+    @override
+    def rehearse(self, invocation: Invocation, services: Services) -> Changeset:
+        services.checks.check(invocation)
+        return Changeset()
 
 
 @dataclass(frozen=True)
-class CheckBoard(Command):
+class CheckBoard(Query):
     """Command: reports unparsable files, nested directories, duplicates, labels."""
 
     @override
@@ -18,7 +28,7 @@ class CheckBoard(Command):
 
 
 @dataclass(frozen=True)
-class OpenCardFile(Command):
+class OpenCardFile(Query):
     """Command: opens the card's YAML file in the default application (repairs)."""
 
     card: str
