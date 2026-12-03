@@ -8,6 +8,7 @@ from mytrello.core.registry import Arguments
 from mytrello.domain.card import Card
 from mytrello.session.proposal import Proposal
 from mytrello.tui.snapshot import BoardSnapshot, LaneView
+from mytrello.undo.entry import UndoEntry
 
 if TYPE_CHECKING:
     from mytrello.tui.actions import TuiAction
@@ -83,6 +84,67 @@ class ProposalAccess(Protocol):
         ...
 
 
+class Summoning(Protocol):
+    """The human talks to the AI in the session (07 §7.7)."""
+
+    def screen(self) -> str:
+        """The screen as the AI sees it now."""
+        ...
+
+    def ask(self, text: str, screen: str) -> None:
+        """`?`: a request about the screen; it also ends a pause."""
+        ...
+
+    def resume(self) -> None:
+        """*AI: Resume*: the AI may act again."""
+        ...
+
+    def announce(self, line: str) -> None:
+        """Put a line in the activity line."""
+        ...
+
+
+class CopilotSide(Summoning, Protocol):
+    """What a view needs from the co-pilot: activity line, cursor, interrupt."""
+
+    @property
+    def activity(self) -> str:
+        """The activity line; empty when there is nothing to show."""
+        ...
+
+    def cursor(self) -> str:
+        """Key of the card under the AI cursor; empty once it has faded."""
+        ...
+
+    def clear_activity(self) -> None:
+        """Esc: the activity line goes away."""
+        ...
+
+    def interrupt(self) -> None:
+        """A key of the human: queued AI actions are cancelled, the AI paused."""
+        ...
+
+
+class UndoAccess(Protocol):
+    """The undo store of the AI writes (07 §7.6)."""
+
+    def entries(self) -> list[UndoEntry]:
+        """All undoable AI writes, oldest first."""
+        ...
+
+    def chain(self, entry: UndoEntry) -> list[UndoEntry]:
+        """What undoing the entry undoes: newer writes on its files first."""
+        ...
+
+    def changed(self, entry: UndoEntry) -> list[str]:
+        """Paths changed after the AI wrote them."""
+        ...
+
+    def undo(self, entry: UndoEntry) -> None:
+        """Restore the paths of the entry's chain."""
+        ...
+
+
 class Navigation(Protocol):
     """View changes that do not touch the board files."""
 
@@ -139,6 +201,16 @@ class ActionContext(Protocol):
         """The AI's proposals."""
         ...
 
+    @property
+    def copilot(self) -> Summoning:
+        """The AI of the session."""
+        ...
+
+    @property
+    def undo(self) -> UndoAccess:
+        """The undo store of the AI writes."""
+        ...
+
 
 @dataclass(frozen=True)
 class ScreenContext:
@@ -149,3 +221,5 @@ class ScreenContext:
     view: Navigation
     actions: Sequence["TuiAction"]
     proposals: ProposalAccess
+    copilot: Summoning
+    undo: UndoAccess

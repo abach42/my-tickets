@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from mytrello.core.registry import Arguments, ArgumentValue
+from mytrello.domain.numbering import next_id
 from mytrello.domain.timestamp import Timestamp
 
 CARD = "card"
@@ -67,17 +68,9 @@ class Proposal:
 
 def next_proposal_id(proposals: Iterable[Proposal]) -> str:
     """`P<n>` with n one higher than every id of the session."""
-    numbers = [_number(proposal.id) for proposal in proposals]
-    return f"{ID_PREFIX}{max(numbers, default=0) + 1}"
+    return next_id(ID_PREFIX, (proposal.id for proposal in proposals))
 
 
 def pending(proposals: Iterable[Proposal]) -> list[Proposal]:
     """The proposals still waiting for the human, oldest first."""
     return [proposal for proposal in proposals if proposal.is_pending]
-
-
-def _number(proposal_id: str) -> int:
-    digits = proposal_id.removeprefix(ID_PREFIX)
-    if not digits.isdigit():
-        return 0
-    return int(digits)

@@ -62,18 +62,26 @@ class ActorCheck(Check[Invocation]):
 
 
 class Snapshotter(Protocol):
-    """Memento caretaker hook: records state before a write (AI undo, phase 5)."""
+    """Memento caretaker hook: records state around a write (AI undo, 07 §7.6)."""
 
     def snapshot(self, invocation: Invocation, changes: Changeset) -> None:
         """Record what the staged changes are about to overwrite."""
         ...
 
+    def seal(self, invocation: Invocation, changes: Changeset) -> None:
+        """Record what the changes wrote, once they are on disk."""
+        ...
+
 
 class NoSnapshots(Snapshotter):
-    """Snapshotter that records nothing (until the undo store of phase 5)."""
+    """Snapshotter that records nothing."""
 
     @override
     def snapshot(self, invocation: Invocation, changes: Changeset) -> None:
+        return
+
+    @override
+    def seal(self, invocation: Invocation, changes: Changeset) -> None:
         return
 
 
@@ -138,10 +146,11 @@ class Command(Protocol):
 
 
 class WriteCommand(ABC, Command):
-    """Template Method: validate, authorise, apply, snapshot, persist, notify.
+    """Template Method: validate, authorise, apply, snapshot, persist, seal, notify.
 
     `apply` only stages changes in a Changeset; the snapshot is therefore taken
-    after staging but before anything on disk changes (decision D-38).
+    after staging but before anything on disk changes (decision D-38). The seal
+    records what was written, so undo can tell later edits apart (D-53).
     """
 
     @final
@@ -150,6 +159,7 @@ class WriteCommand(ABC, Command):
         changes = self.rehearse(invocation, services)
         services.snapshots.snapshot(invocation, changes)
         changes.persist(services.board.store)
+        services.snapshots.seal(invocation, changes)
         event = WriteEvent(invocation.actor, invocation.command, changes.summary)
         services.notifier.publish(event)
 

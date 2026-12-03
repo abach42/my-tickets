@@ -21,11 +21,15 @@ class LaneView:
 
 @dataclass(frozen=True)
 class BoardSnapshot:
-    """Immutable picture of the board: lanes, settings and pending AI proposals."""
+    """Immutable picture of the board: lanes, settings, the AI's proposals.
+
+    `undo_count` is the number of AI writes that can be undone (07 §7.6).
+    """
 
     lanes: tuple[LaneView, ...]
     settings: BoardSettings
     proposals: tuple[Proposal, ...] = ()
+    undo_count: int = 0
 
     def all_cards(self) -> Iterator[Card]:
         """Every card of every lane, lane by lane."""

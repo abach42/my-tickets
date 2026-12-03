@@ -1,5 +1,6 @@
 """Liveness of a TUI session: pid, start, heartbeat, pause (07 §7.2)."""
 
+import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Protocol, override
@@ -16,6 +17,10 @@ class Ticker(Protocol):
         """The current local moment."""
         ...
 
+    def wait(self, seconds: float) -> None:
+        """Let the time pass (the CLI waits for the TUI)."""
+        ...
+
 
 class SystemTicker(Ticker):
     """The machine's local clock."""
@@ -23,6 +28,10 @@ class SystemTicker(Ticker):
     @override
     def now(self) -> datetime:
         return datetime.now().replace(microsecond=0)
+
+    @override
+    def wait(self, seconds: float) -> None:
+        time.sleep(seconds)
 
 
 @dataclass(frozen=True)
@@ -41,6 +50,10 @@ class SessionInfo:
     def beating(self, now: datetime) -> "SessionInfo":
         """The info with a fresh heartbeat."""
         return replace(self, heartbeat=now)
+
+    def pausing(self, is_paused: bool) -> "SessionInfo":
+        """The info with the AI paused or resumed."""
+        return replace(self, is_ai_paused=is_paused)
 
 
 def format_moment(moment: datetime) -> str:

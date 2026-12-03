@@ -46,7 +46,7 @@ is needed. Each phase ends with running, tested code and an updated status table
 | 3 | done | 2026-12-02 | TUI board view `mt ui` (Textual); 469 tests incl. pilot tests at 110 columns; ruff, mypy --strict, AST rule test green. D-46–D-48. |
 | 4 | done | 2026-12-02 | TUI card view and editor; 514 tests incl. pilot tests for worklog rendering and Ask AI; ruff, mypy --strict, AST rule test green. D-49. |
 | 5a | done | 2026-12-03 | Session bridge, `screen.txt`, `mt screen/propose/proposals`, ghosts, `Tab`/`Del`/`.`, lane autonomy for all AI writes; 593 tests; ruff, mypy --strict, AST rule test green. D-50–D-52. |
-| 5b | not started | | |
+| 5b | done | 2026-12-03 | `mt act` queue run visibly by the TUI, AI cursor, activity line, undo store for all AI writes (`z`, *Undo action…*), interrupt/pause/resume, `?` requests, `mt watch`, `mt say`, co-pilot rules in `mt context`; 679 tests; ruff, mypy --strict, AST rule test green. D-53–D-55. |
 
 ## Handover notes
 
@@ -278,3 +278,48 @@ closes the session; `Mt.ticker`.
   (`Tab` takes them when the selected card has none) or via *AI: Show proposals*.
 - A broken `proposals.yaml` (hand-edited) raises on reload; the tool itself always writes it valid.
 - Killing the TUI leaves `.mt/session/`; the next start replaces it once the heartbeat is older than 10 s.
+
+### After phase 5b
+
+All phases of the plan are done. What a later change needs to know:
+
+**Module layout** (new or changed):
+
+| Module | Content |
+|--------|---------|
+| `core/pipeline.py` | `Snapshotter.seal` — the step after persist (D-53); `WriteCommand.execute` = rehearse, snapshot, persist, seal, notify. |
+| `core/board.py` | `Board.rehearse(name, args)`: a direct AI command checked without writing (`mt act` before queueing). |
+| `domain/numbering.py` | `next_id(prefix, ids)` for `P` / `A` / `R` / `M` / `U` ids. |
+| `undo/` | `entry` (`PathKind`, `PathState`, `TouchedPath`, `UndoEntry`, `chain_of`, `state_of`), `documents` (YAML adapter of `undo.yaml`), `files` (`UndoFiles`: index + copies per entry), `restore` (`restore`, `changed_since`), `store` (`UndoStore`: Memento caretaker = the `Snapshotter` of every board, `entries/entry/chain/changed/undo`, 50 kept). Wired in `wiring.board_at` via `undo_store(root, ports)`; `Ports.snapshots` is gone. |
+| `session/` | `action` (`Action`, `ActionState`, `Outcome`), `action_queue` (`ActionQueue`, `Liveness`), `request` (`Request`, `Message`, `Conversation`), `summons` (`Summons`), `queue_documents` (YAML of `actions.yaml` / `requests.yaml`). `SessionBridge.queue` / `.summons` / `.watched_files` / `pause` / `resume` / `is_paused`. `Ticker.wait(seconds)` (the CLI waits for the TUI). |
+| `cli/action_commands.py` | `act`, `watch`, `say`; `copilot_commands.resolved_commands` parses a command line into registry commands with card ids (shared by `propose` and `act`). `read_commands.COPILOT_RULES` (07 §7.10) are added to `mt context` while a session is alive. |
+| `tui/presence.py` | `AiPresence` (AI cursor with 30 s fade, activity line), `Stopwatch` / `MonotonicStopwatch`. |
+| `tui/action_player.py` | `ActionPlayer` (stage → 400 ms → run as AI → settle; Observer of the watcher), `CommandRunner`, `Stage`, `Playback`. |
+| `tui/copilot.py` | `TuiCopilot` (`CopilotSide`: ask, resume, interrupt, announce, activity, cursor; Observer of `mt say` messages), `CopilotParts`. |
+| `tui/ai_actions.py` | `?` (`SummonAction`), `z` (`UndoLastAction`), *AI: Undo action…*, *AI: Resume*; `undo_entry`, `entry_line`. Added to both views by `copilot_actions`. |
+| `tui/activity.py` | Activity line widget helpers and `handle_human_key` (interrupt, Esc clears the line). |
+| `tui/action_screen.py` | `ActionScreen`: base of `BoardScreen` and `CardScreen` (key → co-pilot → `_moved` hook → action; `_perform`, `_editor`). |
+| `tui/page_view.py` | `PageView`, `PageCanvas`, `SCROLLS` (moved out of `card_screen.py`). |
+| `tui/context.py` | `Summoning`, `CopilotSide`, `UndoAccess`; `ActionContext.copilot` / `.undo`. |
+| `tui/app.py` | `UiSession.undo/clock/stopwatch`; `AppStage`; `MytrelloApp.player` / `.copilot`; player tick every 0.1 s; the watcher also watches `actions.yaml`, `requests.yaml`, `undo.yaml`. |
+
+Rendering: `ViewState.ai_cursor`, `CardLook.has_ai_cursor` (`▶◆`), `BoardSnapshot.undo_count`.
+`BoardModel` carries `undo` and `presence`; `Focus.ai_cursor` is filled on both views.
+
+Tests: `tests/undo/test_undo_store.py`, `tests/session/test_queue_and_summons.py`,
+`tests/cli/test_cli_act_watch_say.py` (the TUI side is simulated through `FixedTicker.hooks`),
+`tests/tui/test_pilot_actions.py`, `tests/tui/test_pilot_undo.py`; helpers `FixedStopwatch`,
+`ui_driver.activity`, `Ui.stopwatch`; tests drive the player directly (`ui.app.player.tick()`).
+
+**Fixed on the way.** Multi-line arguments of proposals (and now actions) were read back with a
+trailing line break; `session/documents._value` now strips it like every other text.
+
+**Known gaps / notes.**
+- The view does not scroll to the AI cursor (D-55); a card in a scrolled-away lane shows the cursor
+  only once the human scrolls there (the header `ai_cursor` always names it).
+- `mt act` waits without a timeout while the human keeps an overlay open; it ends when the action
+  runs, is cancelled by a key press, or the session dies (heartbeat).
+- Undo writes files directly (not through the registry), as the human; it does not appear in the
+  CLI. A broken `undo.yaml` (hand-edited) makes AI writes fail at the seal step after writing.
+- The cursor fade (30 s) is checked when the view is drawn; an idle screen keeps showing `◆` until
+  the next redraw, while `screen.txt` already says `ai_cursor: none`.

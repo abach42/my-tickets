@@ -12,18 +12,22 @@ from textual.widget import Widget
 from textual.widgets import Static
 
 from mytrello.domain.card import Card
-from mytrello.domain.errors import MytrelloError
+from mytrello.tui.action_screen import ActionScreen
 from mytrello.tui.actions import TuiAction
+from mytrello.tui.activity import (
+    ACTIVITY_ID,
+    activity_lines,
+    show_activity,
+)
 from mytrello.tui.board_actions import PAIRS
 from mytrello.tui.board_render import Area
-from mytrello.tui.context import Prompts, ScreenContext
+from mytrello.tui.context import CopilotSide, Prompts, ScreenContext, UndoAccess
 from mytrello.tui.controller import BoardController, Move
 from mytrello.tui.panel import offered_actions, panel_entries, render_panel
 from mytrello.tui.screen_text import ScreenPublisher, screen_text
 from mytrello.tui.snapshot import BoardSnapshot, card_reference
 from mytrello.tui.view_state import ViewState, step_card, step_lane
 
-ACTION_GROUP = "action"
 STATUS_ID = "status"
 PANEL_ID = "panel"
 LINE_BREAK = Text("\n")
@@ -76,9 +80,11 @@ class BoardViewParts:
     prompts: Prompts
     card_views: CardViews
     publisher: ScreenPublisher
+    copilot: CopilotSide
+    undo: UndoAccess
 
 
-class BoardScreen(Screen[None]):
+class BoardScreen(ActionScreen):
     """Board view: keys run actions; arrows move the selection.
 
     Implements `Navigation` structurally (Textual's metaclass rules out the base).
@@ -90,24 +96,18 @@ class BoardScreen(Screen[None]):
         actions: Sequence[TuiAction],
         parts: BoardViewParts,
     ) -> None:
-        super().__init__()
+        super().__init__(actions, parts.copilot)
         self._controller = controller
         self._card_views = parts.card_views
         self._publisher = parts.publisher
-        self._active_action = ""
         self._width = 0
-        self._actions = tuple(actions)
-        self._keys = {
-            action.info.shortcut: action for action in actions if action.info.shortcut
-        }
-        self._action_context = ScreenContext(
-            parts.prompts, controller, self, self._actions, controller
-        )
+        self._action_context = _context(self, controller, parts)
 
     def compose(self) -> ComposeResult:
         """Board, status line, command panel."""
         yield BoardCanvas(self._controller)
         yield Static(id=STATUS_ID)
+        yield Static(id=ACTIVITY_ID)
         yield Static(id=PANEL_ID)
 
     def on_board_changed(self) -> None:
@@ -131,26 +131,22 @@ class BoardScreen(Screen[None]):
 
     def screen_text(self) -> str:
         """The board view as `screen.txt` (07 §7.3)."""
-        editor = ""
-        if self._active_action and self.app.screen is not self:
-            editor = self._active_action
         controller = self._controller
-        lines = [*controller.board_lines(), controller.status(), *self._panel()]
-        return screen_text(controller.focus(editor), lines)
+        lines = [
+            *controller.board_lines(),
+            controller.status(),
+            *activity_lines(self._copilot),
+            *self._panel(),
+        ]
+        return screen_text(controller.focus(self._editor()), lines)
 
-    def on_key(self, event: events.Key) -> None:
-        """Run the action of the key, or move the selection."""
-        move = NAVIGATION.get(event.key)
-        if move is not None:
-            event.stop()
-            self._controller.navigate(move)
-            self._refresh_view()
-            return
-        action = self._keys.get(event.key)
-        if action is None:
-            return
-        event.stop()
-        self.run_worker(self._perform(action), group=ACTION_GROUP)
+    def _moved(self, key: str) -> bool:
+        move = NAVIGATION.get(key)
+        if move is None:
+            return False
+        self._controller.navigate(move)
+        self._refresh_view()
+        return True
 
     def follow(self, reference: str) -> None:
         """Select the card with the id, wherever it is shown now."""
@@ -192,16 +188,6 @@ class BoardScreen(Screen[None]):
         """The view state (for tests and phase 5)."""
         return self._controller.state
 
-    async def _perform(self, action: TuiAction) -> None:
-        self._active_action = action.info.name
-        try:
-            await action.run(self._action_context)
-        except MytrelloError as error:
-            self._action_context.prompts.tell(str(error))
-        finally:
-            self._active_action = ""
-        self._refresh_view()
-
     def _panel(self) -> list[Text]:
         offered = offered_actions(self._actions, self._controller)
         return render_panel(panel_entries(offered, PAIRS), self._width)
@@ -210,3 +196,19 @@ class BoardScreen(Screen[None]):
         self.query_one(BoardCanvas).refresh()
         self.query_one(f"#{STATUS_ID}", Static).update(self._controller.status())
         self.query_one(f"#{PANEL_ID}", Static).update(LINE_BREAK.join(self._panel()))
+        show_activity(self, self._copilot)
+
+
+def _context(
+    screen: BoardScreen, controller: BoardController, parts: BoardViewParts
+) -> ScreenContext:
+    actions = screen.actions
+    return ScreenContext(
+        parts.prompts,
+        controller,
+        screen,
+        actions,
+        controller,
+        parts.copilot,
+        parts.undo,
+    )

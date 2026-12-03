@@ -1,33 +1,41 @@
 """The Textual app and the composition root of `mt ui` (09 §9.2 D)."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import override
 
 from textual.app import App
 
 from mytrello.core.board import Board
+from mytrello.domain.timestamp import Clock
 from mytrello.session.bridge import SessionBridge
 from mytrello.session.heartbeat import HEARTBEAT_SECONDS
+from mytrello.tui.action_player import ActionPlayer, CommandRunner, Playback, Stage
 from mytrello.tui.board_actions import board_actions
 from mytrello.tui.board_screen import BoardScreen, BoardViewParts
 from mytrello.tui.card_actions import card_actions
 from mytrello.tui.card_screen import CardScreens, CardViewParts
 from mytrello.tui.collectors import board_collectors, card_collectors
 from mytrello.tui.controller import BoardController, BoardModel, CollectedProblems
+from mytrello.tui.copilot import CopilotParts, TuiCopilot
+from mytrello.tui.presence import AiPresence, MonotonicStopwatch, Stopwatch
 from mytrello.tui.prompts import OverlayPrompts
 from mytrello.tui.proposal_desk import ProposalDesk
 from mytrello.tui.screen_text import ScreenPublisher
 from mytrello.tui.watcher import BoardWatcher
-from mytrello.wiring import Ports, open_board, session_bridge
+from mytrello.undo.store import UndoStore
+from mytrello.wiring import Ports, open_board, session_bridge, undo_store
 
 POLL_SECONDS = 1.0
 SCREEN_SECONDS = 0.2
+PLAYER_SECONDS = 0.1
 CSS = """
 BoardCanvas { height: 1fr; }
 PageCanvas { height: 1fr; }
 #status { height: 1; background: $boost; }
 #panel { height: auto; }
+#activity { height: auto; }
 #overlay {
     width: 80%; max-width: 100; height: auto; max-height: 80%;
     border: round $accent; background: $surface; padding: 0 1;
@@ -43,12 +51,51 @@ InputOverlay, ConfirmOverlay, MessageOverlay, PickerOverlay { align: center midd
 
 @dataclass(frozen=True)
 class UiSession:
-    """What the TUI works on: the board, its `check` output, files and AI session."""
+    """What the TUI works on: the board, its `check` output, files, AI session, undo.
+
+    `stopwatch` times the AI cursor and the action delay; tests replace it.
+    """
 
     board: Board
     report: CollectedProblems
     watcher: BoardWatcher
     bridge: SessionBridge
+    undo: UndoStore
+    clock: Clock
+    stopwatch: Stopwatch = field(default_factory=MonotonicStopwatch)
+
+
+class AppStage(Stage):
+    """Where the AI's actions show: the view the human looks at."""
+
+    def __init__(
+        self, app: App[None], publisher: ScreenPublisher, presence: AiPresence
+    ) -> None:
+        self._app = app
+        self._publisher = publisher
+        self._presence = presence
+
+    @override
+    def is_busy(self) -> bool:
+        view: object = self._publisher.view
+        shown: object = self._app.screen
+        return view is None or shown is not view
+
+    @override
+    def point_at(self, card: str) -> None:
+        self._presence.point_at(card)
+        self._redraw()
+
+    @override
+    def show(self, line: str) -> None:
+        self._presence.say(line)
+        self._redraw()
+
+    def _redraw(self) -> None:
+        view = self._publisher.view
+        if view is None:
+            return
+        view.reload()
 
 
 class MytrelloApp(App[None]):
@@ -60,28 +107,49 @@ class MytrelloApp(App[None]):
     def __init__(self, session: UiSession) -> None:
         super().__init__()
         self._session = session
+        self._publisher = ScreenPublisher(session.bridge)
+        self._prompts = OverlayPrompts(self)
+        presence = AiPresence(session.stopwatch)
+        stage = AppStage(self, self._publisher, presence)
+        playback = Playback(session.bridge.queue, CommandRunner(session.board), stage)
+        self.player = ActionPlayer(playback, session.stopwatch)
+        parts = CopilotParts(
+            session.bridge, self.player, presence, self._publisher, session.clock
+        )
+        self.copilot = TuiCopilot(parts, self._prompts)
 
     def on_mount(self) -> None:
-        """Open the board view; poll files, beat the heart, publish the screen."""
+        """Open the board view; poll files, beat the heart, publish, play actions."""
         session = self._session
-        publisher = ScreenPublisher(session.bridge)
-        screen = self._board_screen(publisher)
+        session.watcher.subscribe(self.player)
+        session.watcher.subscribe(self.copilot)
+        screen = self._board_screen()
         self.push_screen(screen)
         session.watcher.subscribe(screen)
         self.set_interval(POLL_SECONDS, session.watcher.poll)
         self.set_interval(HEARTBEAT_SECONDS, session.bridge.beat)
-        self.set_interval(SCREEN_SECONDS, publisher.publish)
+        self.set_interval(SCREEN_SECONDS, self._publisher.publish)
+        self.set_interval(PLAYER_SECONDS, self.player.tick)
 
-    def _board_screen(self, publisher: ScreenPublisher) -> BoardScreen:
-        prompts = OverlayPrompts(self)
+    def _board_screen(self) -> BoardScreen:
         session = self._session
         registry = session.board.registry
         desk = ProposalDesk(session.board, session.bridge)
-        model = BoardModel(session.board, session.report, desk)
-        controller = BoardController(model, prompts)
-        card_actions_ = card_actions(registry, card_collectors())
-        card_parts = CardViewParts(card_actions_, prompts, session.watcher, publisher)
-        parts = BoardViewParts(prompts, CardScreens(controller, card_parts), publisher)
+        presence = self.copilot.presence
+        model = BoardModel(session.board, session.report, desk, session.undo, presence)
+        controller = BoardController(model, self._prompts)
+        card_parts = CardViewParts(
+            card_actions(registry, card_collectors()),
+            self._prompts,
+            session.watcher,
+            self._publisher,
+            self.copilot,
+            session.undo,
+        )
+        card_views = CardScreens(controller, card_parts)
+        parts = BoardViewParts(
+            self._prompts, card_views, self._publisher, self.copilot, session.undo
+        )
         actions = board_actions(registry, board_collectors())
         return BoardScreen(controller, actions, parts)
 
@@ -92,8 +160,10 @@ def ui_session(root: Path, ports: Ports, report: CollectedProblems) -> UiSession
     The co-pilot session is not opened yet (see `run_ui`).
     """
     bridge = session_bridge(root, ports)
-    watcher = BoardWatcher(root, (bridge.watched_file,))
-    return UiSession(open_board(root, ports), report, watcher, bridge)
+    undo = undo_store(root, ports)
+    watcher = BoardWatcher(root, (*bridge.watched_files, undo.watched_file))
+    board = open_board(root, ports)
+    return UiSession(board, report, watcher, bridge, undo, ports.clock)
 
 
 def run_ui(root: Path) -> None:

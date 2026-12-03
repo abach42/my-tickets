@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 from mytrello.domain.errors import MytrelloError
+from mytrello.session.action import Action
 from mytrello.session.documents import (
     proposals_document,
     read_proposals,
@@ -12,12 +13,21 @@ from mytrello.session.documents import (
 )
 from mytrello.session.heartbeat import SessionInfo
 from mytrello.session.proposal import Proposal
+from mytrello.session.queue_documents import (
+    actions_document,
+    conversation_document,
+    read_actions,
+    read_conversation,
+)
+from mytrello.session.request import Conversation
 from mytrello.storage.yaml_store import DocumentStore, replace_atomically
 
 SESSION_DIRECTORY = "session"
 SESSION_FILE = "session.yaml"
 SCREEN_FILE = "screen.txt"
 PROPOSALS_FILE = "proposals.yaml"
+ACTIONS_FILE = "actions.yaml"
+REQUESTS_FILE = "requests.yaml"
 ENCODING = "utf-8"
 
 
@@ -57,6 +67,36 @@ class SessionFiles:
     def write_proposals(self, proposals: list[Proposal]) -> None:
         """Replace `proposals.yaml`."""
         self._store.write(self.proposals_file, proposals_document(proposals))
+
+    @property
+    def actions_file(self) -> Path:
+        """Path of `actions.yaml` (watched by the TUI)."""
+        return self._directory / ACTIONS_FILE
+
+    @property
+    def requests_file(self) -> Path:
+        """Path of `requests.yaml` (watched by the TUI)."""
+        return self._directory / REQUESTS_FILE
+
+    def actions(self) -> list[Action]:
+        """All actions of the session; none if the file is missing."""
+        if not self.actions_file.is_file():
+            return []
+        return read_actions(self._store.read(self.actions_file))
+
+    def write_actions(self, actions: list[Action]) -> None:
+        """Replace `actions.yaml`."""
+        self._store.write(self.actions_file, actions_document(actions))
+
+    def conversation(self) -> Conversation:
+        """Requests and messages of the session; none if the file is missing."""
+        if not self.requests_file.is_file():
+            return Conversation()
+        return read_conversation(self._store.read(self.requests_file))
+
+    def write_conversation(self, conversation: Conversation) -> None:
+        """Replace `requests.yaml`."""
+        self._store.write(self.requests_file, conversation_document(conversation))
 
     def screen(self) -> str:
         """The content of `screen.txt`; empty before the TUI wrote it."""

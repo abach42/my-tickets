@@ -6,6 +6,7 @@ from pathlib import Path
 
 from mytrello.domain.errors import NoSessionError, NotFoundError, SessionRunningError
 from mytrello.domain.timestamp import Timestamp
+from mytrello.session.action_queue import ActionQueue
 from mytrello.session.files import SessionFiles
 from mytrello.session.heartbeat import SessionInfo, Ticker
 from mytrello.session.proposal import (
@@ -15,6 +16,7 @@ from mytrello.session.proposal import (
     next_proposal_id,
     pending,
 )
+from mytrello.session.summons import Summons
 
 NO_SESSION = "no TUI session"
 SESSION_RUNNING = "a TUI session is already running on this board"
@@ -39,11 +41,6 @@ class SessionBridge:
     def __init__(self, files: SessionFiles, ticker: Ticker) -> None:
         self._files = files
         self._ticker = ticker
-
-    @property
-    def watched_file(self) -> Path:
-        """The file the TUI watches for new proposals."""
-        return self._files.proposals_file
 
     def is_alive(self) -> bool:
         """Whether a TUI session runs on the board."""
@@ -111,8 +108,43 @@ class SessionBridge:
         proposals[index] = proposals[index].settled(verdict.state, verdict.error)
         self._files.write_proposals(proposals)
 
+    @property
+    def queue(self) -> ActionQueue:
+        """The AI's actions the TUI executes (07 §7.6)."""
+        return ActionQueue(self._files, self)
+
+    @property
+    def summons(self) -> Summons:
+        """The human's `?` requests and the AI's messages (07 §7.7)."""
+        return Summons(self._files, self)
+
+    @property
+    def watched_files(self) -> tuple[Path, ...]:
+        """The files the TUI watches: proposals, actions, requests."""
+        files = self._files
+        return (files.proposals_file, files.actions_file, files.requests_file)
+
+    def is_paused(self) -> bool:
+        """Whether the human has paused the AI's actions."""
+        info = self._files.info()
+        return info is not None and info.is_ai_paused
+
+    def pause(self) -> None:
+        """Pause the AI: `mt act` fails until the human resumes."""
+        self._set_pause(is_paused=True)
+
+    def resume(self) -> None:
+        """Let the AI act again."""
+        self._set_pause(is_paused=False)
+
     def ensure_alive(self) -> None:
         """Raise NoSessionError unless a TUI session runs on the board."""
         if self.is_alive():
             return
         raise NoSessionError(NO_SESSION)
+
+    def _set_pause(self, *, is_paused: bool) -> None:
+        info = self._files.info()
+        if info is None:
+            return
+        self._files.write_info(info.pausing(is_paused))

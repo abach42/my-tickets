@@ -38,10 +38,14 @@ def screen_text(focus: Focus, lines: Sequence[Text]) -> str:
 
 
 class SharedView(Protocol):
-    """A view whose screen the AI may read."""
+    """A view the AI reads (`screen.txt`) and changes (its actions)."""
 
     def screen_text(self) -> str:
         """The view as `screen.txt`."""
+        ...
+
+    def reload(self) -> None:
+        """Read the board from disk again and redraw."""
         ...
 
 
@@ -56,6 +60,11 @@ class ScreenPublisher:
         self._bridge = bridge
         self._view: SharedView | None = None
         self._last = ""
+
+    @property
+    def view(self) -> SharedView | None:
+        """The view the human looks at now."""
+        return self._view
 
     def show(self, view: SharedView) -> None:
         """The view the human looks at now."""

@@ -2,13 +2,20 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from textual.pilot import Pilot
 from textual.screen import Screen
 from textual.widgets import Static
 
-from helpers import FixedClock, FixedTicker, RecordingOpener, SequenceIds
+from helpers import (
+    FixedClock,
+    FixedStopwatch,
+    FixedTicker,
+    RecordingOpener,
+    SequenceIds,
+)
 from mytrello.core.board import Board
 from mytrello.tui.app import MytrelloApp, UiSession, ui_session
 from mytrello.tui.board_screen import BoardCanvas, BoardScreen
@@ -32,6 +39,7 @@ class Ui:
         self.session = session
         self.board: Board = session.board
         self.opener = RecordingOpener()
+        self.stopwatch = FixedStopwatch()
 
     async def press(self, *keys: str) -> None:
         for key in keys:
@@ -77,15 +85,22 @@ class Ui:
         return str(self.card_screen().query_one("#panel", Static).render())
 
 
+def activity(view: Ui | Screen[object]) -> str:
+    screen = view
+    if isinstance(view, Ui):
+        screen = view.screen
+    line = screen.query_one("#activity", Static)
+    if not line.display:
+        return ""
+    return str(line.render()).strip()
+
+
 def _key_of(char: str) -> str:
     names = {" ": "space", "_": "underscore", "-": "minus", "/": "slash"}
     return names.get(char, char)
 
 
-@asynccontextmanager
-async def running_ui(
-    root: Path, size: tuple[int, int] = (WIDTH, HEIGHT)
-) -> AsyncIterator[Ui]:
+def _test_session(root: Path) -> tuple[UiSession, RecordingOpener, FixedStopwatch]:
     report = CollectedProblems()
     opener = RecordingOpener()
     ports = Ports(
@@ -95,7 +110,16 @@ async def running_ui(
         ids=SequenceIds(),
         ticker=FixedTicker(),
     )
-    session = ui_session(root, ports, report)
+    stopwatch = FixedStopwatch()
+    session = replace(ui_session(root, ports, report), stopwatch=stopwatch)
+    return session, opener, stopwatch
+
+
+@asynccontextmanager
+async def running_ui(
+    root: Path, size: tuple[int, int] = (WIDTH, HEIGHT)
+) -> AsyncIterator[Ui]:
+    session, opener, stopwatch = _test_session(root)
     session.bridge.open(4711)
     app = MytrelloApp(session)
     try:
@@ -103,6 +127,7 @@ async def running_ui(
             await pilot.pause()
             ui = Ui(app, pilot, session)
             ui.opener = opener
+            ui.stopwatch = stopwatch
             yield ui
     finally:
         session.bridge.close()

@@ -15,7 +15,8 @@ from mytrello.domain.card import Card
 from mytrello.domain.errors import MytrelloError
 from mytrello.session.proposal import Proposal
 from mytrello.tui.board_render import Area, render_board, scrolled
-from mytrello.tui.context import BoardAccess, Prompts, ProposalAccess
+from mytrello.tui.context import BoardAccess, Prompts, ProposalAccess, UndoAccess
+from mytrello.tui.presence import AiPresence
 from mytrello.tui.proposal_desk import ProposalDesk
 from mytrello.tui.screen_text import Focus
 from mytrello.tui.snapshot import (
@@ -63,11 +64,13 @@ class CollectedProblems(ProblemReport):
 
 @dataclass(frozen=True)
 class BoardModel:
-    """What the board view reads and writes: the board, `check` output, proposals."""
+    """What the board view reads and writes: board, `check` output, the AI's side."""
 
     board: Board
     report: CollectedProblems
     desk: ProposalDesk
+    undo: UndoAccess
+    presence: AiPresence
 
 
 class BoardController(BoardAccess, ProposalAccess):
@@ -77,6 +80,9 @@ class BoardController(BoardAccess, ProposalAccess):
         self._board = model.board
         self._report = model.report
         self._desk = model.desk
+        self._undo = model.undo
+        self._presence = model.presence
+        self._proposed: frozenset[str] = frozenset()
         self._prompts = prompts
         self._area = INITIAL_AREA
         self._state = ViewState()
@@ -128,10 +134,14 @@ class BoardController(BoardAccess, ProposalAccess):
         self.reload()
 
     def reload(self) -> None:
-        """Read the board again; the selection stays on its card where possible."""
+        """Read the board again; the selection stays on its card where possible.
+
+        The AI cursor moves to the card of a new proposal.
+        """
         self._desk.expire_stale()
         self._snapshot = self._taken()
         self._settle(self._state)
+        self._point_at_new_proposals()
 
     def navigate(self, move: Move) -> None:
         """Change the view state, e.g. move the selection."""
@@ -162,8 +172,9 @@ class BoardController(BoardAccess, ProposalAccess):
         self._settle(self._state)
 
     def board_lines(self) -> list[Text]:
-        """The board area as lines."""
-        return render_board(self._snapshot, self._state, self._area)
+        """The board area as lines, with the AI cursor."""
+        state = replace(self._state, ai_cursor=self._presence.cursor())
+        return render_board(self._snapshot, state, self._area)
 
     def status(self) -> Text:
         """The status line."""
@@ -180,11 +191,26 @@ class BoardController(BoardAccess, ProposalAccess):
         if label is not None:
             shown_filter = f"label={label}"
         lane = self.selected_lane().lane.name
-        return Focus("board", self.root, lane, reference, "", shown_filter, editor)
+        focus = Focus("board", self.root, lane, reference, "", shown_filter, editor)
+        return replace(focus, ai_cursor=self._presence.cursor())
+
+    def ai_cursor(self) -> str:
+        """Key of the card under the AI cursor; empty once it has faded."""
+        return self._presence.cursor()
 
     def _taken(self) -> BoardSnapshot:
         snapshot = take_snapshot(self._board)
-        return replace(snapshot, proposals=self._desk.pending())
+        proposals = self._desk.pending()
+        undo_count = len(self._undo.entries())
+        return replace(snapshot, proposals=proposals, undo_count=undo_count)
+
+    def _point_at_new_proposals(self) -> None:
+        proposals = self._snapshot.proposals
+        new = [p for p in proposals if p.id not in self._proposed and p.command.card]
+        self._proposed |= {proposal.id for proposal in proposals}
+        if not new:
+            return
+        self._presence.point_at(new[-1].command.card)
 
     def _settle(self, state: ViewState) -> None:
         self._state = scrolled(state, self._snapshot, self._area)

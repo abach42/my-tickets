@@ -1,5 +1,6 @@
 """Model of the card view: the open card, looked up in the board view's snapshot."""
 
+from dataclasses import replace
 from typing import override
 
 from mytrello.core.registry import Arguments
@@ -56,7 +57,9 @@ class CardController(BoardAccess, ProposalAccess):
         card = self.card()
         reference = card_reference(card)
         root = self._board.root
-        return Focus("card", root, card.lane, reference, reference, editor=editor)
+        cursor = self._board.ai_cursor()
+        focus = Focus("card", root, card.lane, reference, reference, editor=editor)
+        return replace(focus, ai_cursor=cursor)
 
     def card(self) -> Card:
         """The open card; it may have been deleted in the meantime."""

@@ -82,7 +82,7 @@ def test_a_mixed_label_change_becomes_two_proposals(
 def test_a_draft_comment_comes_from_stdin(mt: Mt, bridge: SessionBridge) -> None:
     mt.ok("propose", "T001", "note", "-", "--reason", "r", stdin="Line 1\nLine 2\n")
 
-    assert bridge.pending()[0].command.values["text"] == "Line 1\nLine 2\n"
+    assert bridge.pending()[0].command.values["text"] == "Line 1\nLine 2"
 
 
 @pytest.mark.usefixtures("bridge")

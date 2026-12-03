@@ -173,12 +173,15 @@ ai: act                     # act | propose | none   (default: act)
 `mt act <command> …` (same syntax as `mt propose`) does not write the file itself. It appends the
 command to `actions.yaml`; the **TUI executes it visibly**:
 
-1. The AI cursor `◆` (purple) moves to the card; the view scrolls to it if needed.
+1. The AI cursor `◆` (purple) moves to the card. The view does not scroll to it: selection and
+   scroll position belong to the human (D-55).
 2. 400 ms pause, then the command runs through the registry (same code path as a human command).
 3. The activity line shows it: `AI ◆ Move to lane → Review · K7Q2 · z undo`.
 4. `state` in `actions.yaml` becomes `done` or `failed` (+ `error`).
 
-`mt act` waits until its action is done and prints the normal confirmation line (or `ERR:`).
+`mt act` checks the command first (same rules as a direct write, `ERR:` before anything is queued),
+then waits until its action is done and prints the normal confirmation line (or `ERR:`). File format
+and output details: D-54.
 Without a live session, the AI uses the plain CLI write commands instead (same rules, no animation).
 
 ### AI cursor
@@ -205,6 +208,7 @@ recorded in `<board-root>\.mt\undo\` (outside the session, survives restarts):
   the same card are undone first (stack order per card).
 - If the human changed the file after the AI action, undo asks before overwriting.
 - Retention: last 50 entries; older snapshots are deleted.
+- Format of `undo.yaml`, the seal step after the write and what "the same card" means: D-53.
 
 ### Interrupt
 
@@ -230,7 +234,8 @@ recorded in `<board-root>\.mt\undo\` (outside the session, survives restarts):
 ```
 
 - The AI waits for requests with `mt watch` (blocks until a new open request appears, then prints its
-  id, text and screen snapshot; `--timeout <s>` optional).
+  id, text and screen snapshot; `--timeout <s>` optional). A request printed once is marked
+  `delivered` and not printed again (D-54).
 - The AI answers with any mix of: proposals, actions, and a text answer `mt say --re R2 "text"`.
   `mt say` shows the text in the activity line (multi-line answers in a small overlay, Esc closes)
   and sets the request to `answered`.

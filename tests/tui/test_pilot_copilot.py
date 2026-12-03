@@ -52,6 +52,7 @@ async def test_label_and_urgent_ghosts_are_drawn(labelled: Board, root: Path) ->
     async with running_ui(root) as ui:
         await propose(ui, "Card: Add label", card="T001", labels=("bug",))
         await propose(ui, "Card: Mark urgent", card="T001")
+        ui.stopwatch.advance(31)
         lines = ui.lines()
 
     assert any("▶!?Fix login" in line for line in lines)

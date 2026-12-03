@@ -12,7 +12,7 @@ from mytrello.domain.card import Card
 from mytrello.tui.card_render import CardLook, new_card_lines, render_card
 from mytrello.tui.ghosts import card_ghost, card_proposals, is_placed_on_top, new_cards
 from mytrello.tui.layout import Column, LaneWindow, WidthRequest, lane_window
-from mytrello.tui.snapshot import BoardSnapshot, LaneView
+from mytrello.tui.snapshot import BoardSnapshot, LaneView, card_key
 from mytrello.tui.view_state import (
     ViewState,
     card_index,
@@ -115,7 +115,11 @@ class _Painter:
         """How the card is drawn, with the ghosts of the AI's proposals for it."""
         proposals = card_proposals(self.snapshot.proposals, card)
         ghosts = tuple(card_ghost(proposal.command) for proposal in proposals)
-        return CardLook(width, is_selected, self.snapshot.settings, ghosts)
+        has_cursor = (
+            bool(self.state.ai_cursor) and card_key(card) == self.state.ai_cursor
+        )
+        settings = self.snapshot.settings
+        return CardLook(width, is_selected, settings, ghosts, has_cursor)
 
     def lines(self, area: Area) -> list[Text]:
         """All lines of the board area."""

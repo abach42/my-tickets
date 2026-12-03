@@ -13,6 +13,8 @@ from mytrello.tui.ghosts import GHOST_STYLE, TITLE, CardGhost
 PREFIX_WIDTH = 3
 MAX_TITLE_LINES = 3
 SELECTION_MARK = "▶"
+AI_CURSOR_MARK = "◆"
+AI_CURSOR_STYLE = "bold medium_purple1"
 URGENT_MARK = "!"
 ELLIPSIS = "…"
 GAP = "  "
@@ -35,12 +37,16 @@ LABEL_STYLES = {
 
 @dataclass(frozen=True)
 class CardLook:
-    """How a card is drawn: width, selected or not, label colors, AI ghosts."""
+    """How a card is drawn: width, selected or not, label colors, AI ghosts.
+
+    `has_ai_cursor` puts the AI cursor `◆` in front of it (07 §7.6).
+    """
 
     width: int
     is_selected: bool
     settings: BoardSettings
     ghosts: tuple[CardGhost, ...] = ()
+    has_ai_cursor: bool = False
 
     @property
     def is_urgent_proposed(self) -> bool:
@@ -77,15 +83,28 @@ def title_rows(title: str, width: int) -> list[str]:
 
 
 def _marks(card: Card, look: CardLook) -> Text:
-    selection = Text(" ")
+    """Selection and AI cursor (`▶◆` when both), then the urgent column."""
+    marks = Text.assemble(*_pointers(look), _urgent(card, look))
+    marks.truncate(PREFIX_WIDTH)
+    return marks
+
+
+def _pointers(look: CardLook) -> list[Text]:
+    pointers: list[Text] = []
     if look.is_selected:
-        selection = Text(SELECTION_MARK, MARK_STYLE)
+        pointers.append(Text(SELECTION_MARK, MARK_STYLE))
+    if look.has_ai_cursor:
+        pointers.append(Text(AI_CURSOR_MARK, AI_CURSOR_STYLE))
+    return pointers or [Text(" ")]
+
+
+def _urgent(card: Card, look: CardLook) -> Text:
     urgent = Text("  ")
     if look.is_urgent_proposed:
         urgent = Text(URGENT_MARK + "?", GHOST_STYLE)
     if card.is_urgent:
         urgent = Text(URGENT_MARK + " ", URGENT_STYLE)
-    return Text.assemble(selection, urgent)
+    return urgent
 
 
 def _title_line(prefix: Text, row: str, look: CardLook) -> Text:

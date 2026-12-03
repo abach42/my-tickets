@@ -141,6 +141,17 @@ def command_line(card: str, words: Sequence[str]) -> list[str]:
 
 def proposed_commands(line: Sequence[str], session: Session) -> list[ProposedCommand]:
     """The registry commands of the line, checked as proposals of the AI."""
+    board = session.board()
+    commands = resolved_commands(line, session, board)
+    for command in commands:
+        board.try_out(command.name, command.arguments(), Mode.PROPOSE)
+    return commands
+
+
+def resolved_commands(
+    line: Sequence[str], session: Session, board: Board
+) -> list[ProposedCommand]:
+    """The registry commands of the line; the card is given by its id."""
     commands = [
         command
         for command in registry_commands(build_registry())
@@ -150,17 +161,15 @@ def proposed_commands(line: Sequence[str], session: Session) -> list[ProposedCom
     by_name = {command.name: command for command in commands}
     recorder = session.recorder()
     by_name[getattr(namespace, COMMAND)].run(namespace, recorder)
-    board = session.board()
-    return [_checked(board, name, arguments) for name, arguments in recorder.recorded]
+    return [_resolved(board, name, arguments) for name, arguments in recorder.recorded]
 
 
-def _checked(board: Board, name: str, arguments: Arguments) -> ProposedCommand:
+def _resolved(board: Board, name: str, arguments: Arguments) -> ProposedCommand:
     values = {
         name: value for name, value in arguments.values().items() if value is not False
     }
     if CARD in values:
         values[CARD] = _card_id(board, str(values[CARD]))
-    board.try_out(name, Arguments(values), Mode.PROPOSE)
     return ProposedCommand(name, values)
 
 

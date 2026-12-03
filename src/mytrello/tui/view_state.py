@@ -20,13 +20,17 @@ class Selection:
 
 @dataclass(frozen=True)
 class ViewState:
-    """Immutable view state; every change returns a new state."""
+    """Immutable view state; every change returns a new state.
+
+    `ai_cursor` is the key of the card under the AI cursor (07 §7.6).
+    """
 
     lane: int = 0
     selections: Mapping[str, Selection] = field(default_factory=dict)
     card_filter: CardFilter = CardFilter()
     first_lane: int = 0
     tops: Mapping[str, int] = field(default_factory=dict)
+    ai_cursor: str = ""
 
     def selection(self, lane: str) -> Selection:
         """The selection remembered for a lane."""

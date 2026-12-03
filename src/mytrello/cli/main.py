@@ -3,6 +3,7 @@
 import sys
 from collections.abc import Sequence
 
+from mytrello.cli.action_commands import action_commands
 from mytrello.cli.command import CliCommand
 from mytrello.cli.console import Console
 from mytrello.cli.copilot_commands import copilot_commands
@@ -55,6 +56,7 @@ def cli_commands() -> list[CliCommand]:
         *registry_commands(build_registry()),
         UiCommand(launch_ui),
         *copilot_commands(),
+        *action_commands(),
     ]
     return [*commands, HelpCommand(commands)]
 

@@ -14,10 +14,8 @@ from mytrello.core.events import WriteNotifier
 from mytrello.core.pipeline import (
     ActorCheck,
     FileOpener,
-    NoSnapshots,
     ProblemReport,
     Services,
-    Snapshotter,
 )
 from mytrello.core.registry import Arguments
 from mytrello.core.repository import BoardRepository
@@ -31,6 +29,8 @@ from mytrello.session.files import SessionFiles
 from mytrello.session.heartbeat import SystemTicker, Ticker
 from mytrello.storage.layout import BoardLayout
 from mytrello.storage.yaml_store import RuamelDocumentStore
+from mytrello.undo.files import UndoFiles
+from mytrello.undo.store import UndoStore
 
 INIT_COMMAND = "Board: Init"
 
@@ -51,7 +51,6 @@ class Ports:
     opener: FileOpener = field(default_factory=SystemFileOpener)
     clock: Clock = field(default_factory=SystemClock)
     ids: IdGenerator = field(default_factory=lambda: RandomIdGenerator(random.Random()))
-    snapshots: Snapshotter = field(default_factory=NoSnapshots)
     ticker: Ticker = field(default_factory=SystemTicker)
 
 
@@ -65,7 +64,7 @@ def board_at(root: Path, ports: Ports) -> Board:
         clock=ports.clock,
         ids=ports.ids,
         checks=chain([ActorCheck(), LaneAutonomyCheck(board, cards)]),
-        snapshots=ports.snapshots,
+        snapshots=undo_store(root, ports),
         notifier=WriteNotifier(),
         report=ports.report,
         opener=ports.opener,
@@ -87,3 +86,9 @@ def session_bridge(root: Path, ports: Ports) -> SessionBridge:
     """The co-pilot session bridge of the board at `root` (07 §7.2)."""
     files = SessionFiles(BoardLayout(root).tool_directory, RuamelDocumentStore())
     return SessionBridge(files, ports.ticker)
+
+
+def undo_store(root: Path, ports: Ports) -> UndoStore:
+    """The undo store of the AI writes on the board at `root` (07 §7.6)."""
+    files = UndoFiles(BoardLayout(root).tool_directory, RuamelDocumentStore())
+    return UndoStore(root, files, ports.clock)

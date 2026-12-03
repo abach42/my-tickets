@@ -19,7 +19,7 @@ Binding for every line of production and test code. A phase is not done while a 
 |------|---------|-------|
 | Command registry, every operation | **Command** | Each operation is a command object with `execute()`; CLI, TUI panel, command line, proposals and `mt act` all execute command objects (04 §4.1, 07). |
 | Core API for CLI and TUI | **Facade** | One `Board` facade over lanes, cards, worklog and storage; surfaces never touch files directly. |
-| Write pipeline | **Template Method** | Fixed sequence: validate → authorise → apply (stages file operations) → snapshot → persist → notify (D-38). Commands implement only *apply*. |
+| Write pipeline | **Template Method** | Fixed sequence: validate → authorise → apply (stages file operations) → snapshot → persist → seal → notify (D-38, D-53). Commands implement only *apply*. |
 | Checks before a write | **Chain of Responsibility** | Title rules, actor rules, lane autonomy (07 §7.5) as independent handlers. |
 | AI undo | **Memento** | Snapshot before every AI write, restore on undo (07 §7.6). |
 | File changes → TUI reload, session updates | **Observer** | File watcher publishes, views subscribe. |

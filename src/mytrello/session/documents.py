@@ -64,14 +64,15 @@ def _proposal_data(proposal: Proposal) -> Any:
     data["state"] = str(proposal.state)
     data["command"] = proposal.command.name
     data[CARD] = proposal.command.card
-    data["args"] = _arguments_data(proposal.command.values)
+    data["args"] = arguments_data(proposal.command.values)
     data["reason"] = proposal.reason
     if proposal.error:
         data["error"] = proposal.error
     return data
 
 
-def _arguments_data(values: Mapping[str, ArgumentValue]) -> Any:
+def arguments_data(values: Mapping[str, ArgumentValue]) -> Any:
+    """The arguments of a command without its card, in the fixed style."""
     data = CommentedMap()
     for name, value in values.items():
         if name == CARD:
@@ -88,18 +89,23 @@ def _value_data(value: ArgumentValue) -> Any:
     return value
 
 
-def _proposal(data: Any) -> Proposal:
+def read_command(data: Any) -> ProposedCommand:
+    """The command of a proposal or action: `command`, `card` and `args`."""
     values: dict[str, ArgumentValue] = {
         str(name): _value(value) for name, value in (data.get("args") or {}).items()
     }
     card = str(data.get(CARD) or "")
     if card:
         values[CARD] = card
+    return ProposedCommand(str(data["command"]), values)
+
+
+def _proposal(data: Any) -> Proposal:
     return Proposal(
         id=str(data["id"]),
         at=Timestamp(str(data["at"])),
         state=ProposalState(str(data["state"])),
-        command=ProposedCommand(str(data["command"]), values),
+        command=read_command(data),
         reason=read_text(data.get("reason")),
         error=read_text(data.get("error")),
     )
@@ -110,4 +116,4 @@ def _value(value: Any) -> ArgumentValue:
         return value
     if isinstance(value, list):
         return tuple(str(item) for item in value)
-    return str(value)
+    return read_text(value)

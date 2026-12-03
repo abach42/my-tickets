@@ -13,7 +13,7 @@ PANEL_ROWS = [
     "d Mark done p Set pending Shift+←→ Move card to next lane",
     "u Urgent on / off l Labels… x Delete card",
     "f Open file ↑↓ PgUp/Dn Scroll Home/End Top / bottom",
-    "Ctrl+P Command line Esc Back to board",
+    "Ctrl+P Command line Esc Back to board ? Ask AI about screen",
 ]
 
 

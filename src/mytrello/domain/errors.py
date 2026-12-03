@@ -41,6 +41,10 @@ class NoSessionError(MytrelloError):
     """A co-pilot command needs a running TUI session, and there is none."""
 
 
+class ActionFailedError(MytrelloError):
+    """An action of the AI failed or was cancelled in the TUI (`mt act`)."""
+
+
 class SessionRunningError(MytrelloError):
     """A second TUI would open a session on a board that already has one."""
 

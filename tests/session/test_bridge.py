@@ -91,7 +91,7 @@ def test_settling_an_unknown_proposal_fails(bridge: SessionBridge) -> None:
 
 def test_the_watcher_sees_new_proposals(bridge: SessionBridge, tmp_path: Path) -> None:
     bridge.open(1)
-    watcher = BoardWatcher(tmp_path, (bridge.watched_file,))
+    watcher = BoardWatcher(tmp_path, bridge.watched_files)
     seen: list[bool] = []
 
     class Listener:
@@ -109,7 +109,7 @@ def test_the_watcher_ignores_the_screen_file(
     bridge: SessionBridge, tmp_path: Path
 ) -> None:
     bridge.open(1)
-    watcher = BoardWatcher(tmp_path, (bridge.watched_file,))
+    watcher = BoardWatcher(tmp_path, bridge.watched_files)
     seen: list[bool] = []
 
     class Listener:

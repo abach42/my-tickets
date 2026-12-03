@@ -6,6 +6,7 @@ from typing import override
 from mytrello.session.proposal import Proposal
 from mytrello.session.proposal_text import proposal_line
 from mytrello.tui.actions import ActionInfo, RetitledAction, TuiAction
+from mytrello.tui.ai_actions import ai_actions
 from mytrello.tui.context import ActionContext, BoardAccess, ProposalAccess
 from mytrello.tui.ghosts import card_proposals, lane_proposals
 from mytrello.tui.snapshot import card_key
@@ -123,10 +124,11 @@ def _reject(access: ProposalAccess, proposal: Proposal) -> None:
 
 
 def copilot_actions(scope: Scope) -> list[TuiAction]:
-    """The proposal actions of a view; `scope` says which proposals Tab/Del take."""
+    """The co-pilot actions of a view; `scope` says which proposals Tab/Del take."""
     return [
         DecideAction(ACCEPT, _accept, scope),
         DecideAction(REJECT, _reject, scope),
         NextProposalAction(NEXT),
         ShowProposalsAction(SHOW),
+        *ai_actions(),
     ]

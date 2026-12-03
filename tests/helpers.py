@@ -1,6 +1,6 @@
 """Test doubles and helpers shared by the tests."""
 
-from collections.abc import Sequence, Set
+from collections.abc import Callable, Sequence, Set
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -28,14 +28,37 @@ class FixedClock(Clock):
 
 
 class FixedTicker:
+    """Time passes only when told to; `wait` runs the hooks (the TUI's side)."""
+
     def __init__(self) -> None:
         self.current = datetime(2026, 12, 2, 10, 15, 0)
+        self.hooks: list[Callable[[], None]] = []
+        self.waited = 0.0
 
     def now(self) -> datetime:
         return self.current
 
+    def wait(self, seconds: float) -> None:
+        self.waited += seconds
+        self.advance(seconds)
+        for hook in self.hooks:
+            hook()
+
     def advance(self, seconds: float) -> None:
         self.current += timedelta(seconds=seconds)
+
+
+class FixedStopwatch:
+    """Monotonic seconds that pass only when told to."""
+
+    def __init__(self) -> None:
+        self.current = 1000.0
+
+    def seconds(self) -> float:
+        return self.current
+
+    def advance(self, seconds: float) -> None:
+        self.current += seconds
 
 
 class SequenceIds(IdGenerator):

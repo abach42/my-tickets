@@ -1,116 +1,41 @@
 """The card view: the whole card on one scrollable page, commands below (05 §5.4)."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
 from textual.screen import Screen
-from textual.widget import Widget
 from textual.widgets import Static
 
 from mytrello.domain.card import Card
-from mytrello.domain.errors import MytrelloError
+from mytrello.tui.action_screen import ActionScreen
 from mytrello.tui.actions import TuiAction, ViewAction
-from mytrello.tui.board_actions import PAIRS
-from mytrello.tui.board_render import Area
-from mytrello.tui.card_actions import BACK, with_scroll_hints
+from mytrello.tui.activity import (
+    ACTIVITY_ID,
+    activity_lines,
+    show_activity,
+)
+from mytrello.tui.board_actions import PAIRS, in_order
+from mytrello.tui.card_actions import BACK, PANEL_ORDER, with_scroll_hints
 from mytrello.tui.card_controller import CardController
-from mytrello.tui.card_page import CardPage, PageWindow, render_page
-from mytrello.tui.context import ActionContext, Prompts, ScreenContext
+from mytrello.tui.context import (
+    ActionContext,
+    CopilotSide,
+    Prompts,
+    ScreenContext,
+    UndoAccess,
+)
 from mytrello.tui.controller import BoardController
-from mytrello.tui.ghosts import card_proposals, proposal_blocks
+from mytrello.tui.page_view import SCROLLS, PageCanvas, PageView
 from mytrello.tui.panel import offered_actions, panel_entries, render_panel
 from mytrello.tui.screen_text import ScreenPublisher, screen_text
 from mytrello.tui.snapshot import card_key
 from mytrello.tui.watcher import ChangeSource
 
-ACTION_GROUP = "action"
 PANEL_ID = "panel"
 LINE_BREAK = Text("\n")
-
-type Scroll = Callable[[PageWindow], PageWindow]
-SCROLLS: dict[str, Scroll] = {
-    "up": lambda window: window.by(-1),
-    "down": lambda window: window.by(1),
-    "pageup": lambda window: window.by(-window.page_step),
-    "pagedown": lambda window: window.by(window.page_step),
-    "home": lambda window: window.to(0),
-    "end": lambda window: window.to(window.last_offset),
-}
-
-
-class PageView:
-    """The open card's page at the current size and the visible window."""
-
-    def __init__(self, controller: CardController) -> None:
-        self._controller = controller
-        self._area = Area(0, 0)
-        self._page = CardPage(())
-        self._window = PageWindow(0, 0, 0)
-        self._entries: int | None = None
-        self._is_scrolled = False
-
-    @property
-    def window(self) -> PageWindow:
-        """The visible part of the page."""
-        return self._window
-
-    def resize(self, area: Area) -> None:
-        """The page area got a new size."""
-        self._area = area
-        self.rebuild()
-
-    def rebuild(self) -> None:
-        """Draw the card again.
-
-        The window is placed as on opening until the human scrolls, and again
-        after a new worklog entry.
-        """
-        card = self._controller.selected_card()
-        if card is None:
-            return
-        snapshot = self._controller.snapshot
-        page = render_page(card, snapshot.settings, self._area.width)
-        ghosts = proposal_blocks(
-            card_proposals(snapshot.proposals, card), self._area.width
-        )
-        self._page = CardPage((*page.lines, *ghosts), page.anchor)
-        self._window = self._placed(len(card.worklog.entries))
-
-    def scroll(self, move: Scroll) -> None:
-        """Move the visible window; from now on it keeps its place."""
-        self._window = move(self._window)
-        self._is_scrolled = True
-
-    def lines(self) -> tuple[Text, ...]:
-        """The visible lines."""
-        return self._window.visible(self._page.lines)
-
-    def _placed(self, entries: int) -> PageWindow:
-        height, total = self._area.height, len(self._page.lines)
-        if self._is_scrolled and entries == self._entries:
-            return self._window.resized(height, total)
-        self._entries = entries
-        self._is_scrolled = False
-        return self._page.opening(height)
-
-
-class PageCanvas(Widget):
-    """The visible lines of the card's page."""
-
-    def __init__(self, page: PageView) -> None:
-        super().__init__()
-        self._page = page
-
-    def render(self) -> Text:
-        """The visible lines."""
-        return LINE_BREAK.join(self._page.lines())
-
-    def on_resize(self, event: events.Resize) -> None:
-        """Width and height decide the page and the window."""
-        self._page.resize(Area(event.size.width, event.size.height))
 
 
 @dataclass(frozen=True)
@@ -121,34 +46,29 @@ class CardViewParts:
     prompts: Prompts
     changes: ChangeSource
     publisher: ScreenPublisher
+    copilot: CopilotSide
+    undo: UndoAccess
 
 
-class CardScreen(Screen[None]):
+class CardScreen(ActionScreen):
     """Card view: keys run actions, arrows and PgUp/PgDn/Home/End scroll.
 
     Implements `Navigation` structurally (Textual's metaclass rules out the base).
     """
 
     def __init__(self, controller: CardController, parts: CardViewParts) -> None:
-        super().__init__()
+        actions = [*parts.actions, ViewAction(BACK, self._back)]
+        super().__init__(in_order(actions, PANEL_ORDER), parts.copilot)
         self._controller = controller
         self._parts = parts
         self._page = PageView(controller)
-        self._active_action = ""
         self._width = 0
-        self._actions = (*parts.actions, ViewAction(BACK, self._back))
-        self._keys = {
-            action.info.shortcut: action
-            for action in self._actions
-            if action.info.shortcut
-        }
-        self._action_context = ScreenContext(
-            parts.prompts, controller, self, self._actions, controller
-        )
+        self._action_context = _context(self, controller, parts)
 
     def compose(self) -> ComposeResult:
         """Page and command panel."""
         yield PageCanvas(self._page)
+        yield Static(id=ACTIVITY_ID)
         yield Static(id=PANEL_ID)
 
     def on_mount(self) -> None:
@@ -175,25 +95,20 @@ class CardScreen(Screen[None]):
 
     def screen_text(self) -> str:
         """The card view as `screen.txt` (07 §7.3)."""
-        editor = ""
-        if self._active_action and self.app.screen is not self:
-            editor = self._active_action
-        lines = [*self._page.lines(), *self._panel()]
-        return screen_text(self._controller.focus(editor), lines)
+        lines = [
+            *self._page.lines(),
+            *activity_lines(self._copilot),
+            *self._panel(),
+        ]
+        return screen_text(self._controller.focus(self._editor()), lines)
 
-    def on_key(self, event: events.Key) -> None:
-        """Run the action of the key, or scroll."""
-        scroll = SCROLLS.get(event.key)
-        if scroll is not None:
-            event.stop()
-            self._page.scroll(scroll)
-            self.query_one(PageCanvas).refresh()
-            return
-        action = self._keys.get(event.key)
-        if action is None:
-            return
-        event.stop()
-        self.run_worker(self._perform(action), group=ACTION_GROUP)
+    def _moved(self, key: str) -> bool:
+        scroll = SCROLLS.get(key)
+        if scroll is None:
+            return False
+        self._page.scroll(scroll)
+        self.query_one(PageCanvas).refresh()
+        return True
 
     def follow(self, _reference: str) -> None:
         """The card view always shows its card; only redraw."""
@@ -233,16 +148,6 @@ class CardScreen(Screen[None]):
             return
         self.app.pop_screen()
 
-    async def _perform(self, action: TuiAction) -> None:
-        self._active_action = action.info.name
-        try:
-            await action.run(self._action_context)
-        except MytrelloError as error:
-            self._action_context.prompts.tell(str(error))
-        finally:
-            self._active_action = ""
-        self._refresh_view()
-
     def _panel(self) -> list[Text]:
         offered = offered_actions(self._actions, self._controller)
         entries = with_scroll_hints(panel_entries(offered, PAIRS))
@@ -250,6 +155,7 @@ class CardScreen(Screen[None]):
 
     def _show_panel(self) -> None:
         self.query_one(f"#{PANEL_ID}", Static).update(LINE_BREAK.join(self._panel()))
+        show_activity(self, self._copilot)
 
     def _refresh_view(self) -> None:
         if not self._controller.is_open():
@@ -258,6 +164,21 @@ class CardScreen(Screen[None]):
         self._page.rebuild()
         self.query_one(PageCanvas).refresh()
         self._show_panel()
+
+
+def _context(
+    screen: CardScreen, controller: CardController, parts: CardViewParts
+) -> ScreenContext:
+    actions = screen.actions
+    return ScreenContext(
+        parts.prompts,
+        controller,
+        screen,
+        actions,
+        controller,
+        parts.copilot,
+        parts.undo,
+    )
 
 
 class CardScreens:

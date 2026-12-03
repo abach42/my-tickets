@@ -15,6 +15,7 @@ from mytrello.tui.actions import (
     TuiAction,
     ViewAction,
 )
+from mytrello.tui.ai_actions import SUMMON, UNDO_LAST
 from mytrello.tui.collectors import Collectors
 from mytrello.tui.composites import label_toggle, urgent_switch
 from mytrello.tui.copilot_actions import (
@@ -129,10 +130,12 @@ PANEL_ORDER = (
     "Board: Reload",
     "Board: Check",
     "App: Quit",
-    "Lane: Set AI autonomy…",
+    SUMMON.name,
     ACCEPT.name,
     REJECT.name,
     NEXT.name,
+    UNDO_LAST.name,
+    "Lane: Set AI autonomy…",
 )
 
 

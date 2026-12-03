@@ -12,6 +12,7 @@ from mytrello.domain.card import Card
 from mytrello.domain.errors import InvalidValueError, NoChangeError
 from mytrello.domain.lane import Lane
 from mytrello.domain.settings import BoardSettings
+from mytrello.storage.changeset import Changeset
 
 
 class Board:
@@ -46,11 +47,14 @@ class Board:
 
         Raises if it could not run, or if it would change nothing.
         """
-        command, invocation = self._prepared(name, arguments, Actor.AI)
-        changes = command.rehearse(replace(invocation, mode=mode), self._services)
+        changes = self._rehearsed(name, arguments, mode)
         if changes.operations:
             return
         raise NoChangeError(f"{name} would change nothing: {changes.summary}")
+
+    def rehearse(self, name: str, arguments: Arguments) -> None:
+        """Check a direct command of the AI without writing; raises if it fails."""
+        self._rehearsed(name, arguments, Mode.RUN)
 
     def subscribe(self, listener: WriteListener) -> None:
         """Be told about every completed write."""
@@ -90,6 +94,10 @@ class Board:
     def problems(self) -> list[Problem]:
         """Everything `check` reports."""
         return BoardInspector(self._services).problems()
+
+    def _rehearsed(self, name: str, arguments: Arguments, mode: Mode) -> Changeset:
+        command, invocation = self._prepared(name, arguments, Actor.AI)
+        return command.rehearse(replace(invocation, mode=mode), self._services)
 
     def _prepared(
         self, name: str, arguments: Arguments, actor: Actor

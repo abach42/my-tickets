@@ -36,6 +36,16 @@ AI_RULES = (
     "format rules (quoted timestamps, `|` block scalars, `worklog` last, next free "
     "`no`).",
 )
+COPILOT_RULES = (
+    'Start with `mt screen --head`; "this/that card" means `selected_card` or '
+    "`open_card`.",
+    "Never act while `editor` is not `none`.",
+    "Prefer proposals; act directly only where the lane allows it and the intent "
+    "is clear.",
+    "Give every proposal a short, concrete reason.",
+    "Read rejected proposals (`mt proposals --all`) and do not repeat them.",
+    "Stop when paused; resume only after a new `?` request.",
+)
 
 
 class ReadCommand(CliCommand):
@@ -94,8 +104,15 @@ class ContextCommand(ReadCommand):
             "# Labels",
             *labels,
             "# AI rules",
-            *(f"{no}. {rule}" for no, rule in enumerate(AI_RULES, start=1)),
+            *(f"{no}. {rule}" for no, rule in enumerate(_rules(session), start=1)),
         ]
+
+
+def _rules(session: Session) -> tuple[str, ...]:
+    """The AI rules; those of the co-pilot only while a TUI session runs (07 §7.10)."""
+    if not session.bridge().is_alive():
+        return AI_RULES
+    return (*AI_RULES, *COPILOT_RULES)
 
 
 def _lane_meaning(lane: Lane) -> list[str]:
