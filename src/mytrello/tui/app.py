@@ -53,6 +53,11 @@ PageCanvas { height: 1fr; }
 #overlay VerticalScroll { height: auto; max-height: 30; }
 #editor { width: 100%; height: 100%; background: $surface; }
 #editor TextArea { height: 1fr; }
+CommentEditorOverlay { align: center bottom; background: $background 0%; }
+#comment-editor {
+    width: 100%; height: 10; background: $surface; border-top: solid $accent;
+}
+#comment-editor TextArea { height: 1fr; }
 .hint { color: $text-muted; }
 InputOverlay, ConfirmOverlay, MessageOverlay, PickerOverlay { align: center middle; }
 """

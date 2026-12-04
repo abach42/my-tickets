@@ -6,9 +6,9 @@ from mytrello.core.catalog.params import (
     CARD,
     CARD_SCREEN,
     CLI_ONLY,
+    COMMENT,
     ENTRY,
     NO_SCREEN,
-    TEXT,
 )
 from mytrello.core.commands.worklog_commands import (
     AddNote,
@@ -54,7 +54,7 @@ WORKLOG_COMMANDS = (
         name="Card: Add note",
         help="Add a comment to the worklog.",
         build=lambda arguments: AddNote(arguments.text("card"), arguments.text("text")),
-        params=(CARD, TEXT),
+        params=(CARD, COMMENT),
         screens=CARD_SCREEN,
         aliases=("note", "comment", "kommentar", "notiz"),
         shortcut="c",
@@ -64,7 +64,7 @@ WORKLOG_COMMANDS = (
         name="Card: Ask AI",
         help="Comment addressed to the AI; links to its last answer automatically.",
         build=lambda arguments: AskAi(arguments.text("card"), arguments.text("text")),
-        params=(CARD, TEXT),
+        params=(CARD, COMMENT),
         screens=BOTH_SCREENS,
         actors=HUMAN_ONLY,
         aliases=("ai", "ki", "frage", "comment", "ask", "kommentar"),
@@ -78,7 +78,7 @@ WORKLOG_COMMANDS = (
         params=(
             CARD,
             ENTRY,
-            TEXT,
+            COMMENT,
             Param(
                 "outcome",
                 ParamKind.CHOICE,

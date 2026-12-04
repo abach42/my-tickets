@@ -108,6 +108,16 @@ class TextInput(ParamCollector):
         return await context.prompts.text(request.prompt, prefill(request, context))
 
 
+class CommentInput(ParamCollector):
+    """Worklog comments: the small editor below the view (D-59)."""
+
+    @override
+    async def collect(
+        self, request: ParamRequest, context: ActionContext
+    ) -> ArgumentValue | None:
+        return await context.prompts.comment(request.prompt, prefill(request, context))
+
+
 class LabelPick(ParamCollector):
     """`label`: one of the labels defined on the board."""
 
@@ -202,6 +212,7 @@ def board_collectors() -> dict[ParamKind, ParamCollector]:
         ParamKind.NAME: line,
         ParamKind.NUMBER: line,
         ParamKind.TEXT: TextInput(),
+        ParamKind.COMMENT: CommentInput(),
         ParamKind.LABEL: LabelPick(),
         ParamKind.LABELS: LabelsPick(),
         ParamKind.CHOICE: ChoicePick(),

@@ -17,6 +17,7 @@ from mytrello.cli.arguments import (
 from mytrello.cli.command import CliCommand
 from mytrello.cli.session import Session
 from mytrello.core.registry import (
+    TEXT_KINDS,
     Arguments,
     ArgumentValue,
     CliBinding,
@@ -47,7 +48,7 @@ def cli_argument(param: Param, binding: CliBinding) -> CliArgument:
         return Flag(param.name, param.help, flag)
     if param.kind is ParamKind.CHOICE:
         return OneOfFlags(param.name, param.help, param.choices, param.is_required)
-    is_text = param.kind is ParamKind.TEXT
+    is_text = param.kind in TEXT_KINDS
     if binding.option_for(param.name) is None and param.is_required:
         return Positional(param.name, param.help, is_text)
     is_list = param.kind is ParamKind.LABELS

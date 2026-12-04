@@ -39,9 +39,13 @@ class ParamKind(StrEnum):
     TITLE = "title"
     NAME = "name"
     TEXT = "text"
+    COMMENT = "comment"
     CHOICE = "choice"
     FLAG = "flag"
     NUMBER = "number"
+
+
+TEXT_KINDS = frozenset({ParamKind.TEXT, ParamKind.COMMENT})
 
 
 @dataclass(frozen=True)

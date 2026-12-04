@@ -6,7 +6,7 @@ from typing import override
 from textual.app import App
 
 from mytrello.tui.context import Choice, Prompts
-from mytrello.tui.editor import EditorOverlay
+from mytrello.tui.editor import CommentEditorOverlay, EditorOverlay
 from mytrello.tui.overlays import ConfirmOverlay, InputOverlay, MessageOverlay
 from mytrello.tui.picker import PickerOverlay
 
@@ -29,6 +29,10 @@ class OverlayPrompts(Prompts):
     @override
     async def text(self, prompt: str, value: str) -> str | None:
         return await self._app.push_screen_wait(EditorOverlay(prompt, value))
+
+    @override
+    async def comment(self, prompt: str, value: str) -> str | None:
+        return await self._app.push_screen_wait(CommentEditorOverlay(prompt, value))
 
     @override
     async def pick[T](self, prompt: str, choices: Sequence[Choice[T]]) -> T | None:

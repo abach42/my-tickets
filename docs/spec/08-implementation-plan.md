@@ -348,3 +348,7 @@ trailing line break; `session/documents._value` now strips it like every other t
   `Summoning` → `AiControl`; `UiSession.clock` removed. Tests: `tests/core/test_hooks.py`,
   `tests/tui/test_pilot_actions.py`, `tests/cli/test_cli_act_say.py`,
   `tests/session/test_queue_and_messages.py`.
+- 2026-12-04, D-59: small comment editor. `ParamKind.COMMENT`, `registry.TEXT_KINDS`,
+  `catalog.params.COMMENT`, `tui/editor.CommentEditorOverlay` (`EditorOverlay.FRAME_ID`),
+  `Prompts.comment`, `collectors.CommentInput`; CSS `#comment-editor` in `tui/app.py`.
+  Test: `tests/tui/test_pilot_card_view.py`.

@@ -5,6 +5,7 @@ from mytrello.core.board import Board
 from mytrello.domain.worklog import EntryType, TaskState
 from mytrello.tui.board_screen import BoardScreen
 from mytrello.tui.card_screen import CardScreen
+from mytrello.tui.editor import CommentEditorOverlay
 from ui_driver import running_ui
 
 PANEL_ROWS = [
@@ -212,3 +213,21 @@ async def test_the_opened_card_is_drawn_on_the_terminal(
 
     assert "Fix login" in drawn
     assert "Steps" in drawn
+
+
+async def test_a_comment_is_written_in_a_small_editor_below_the_worklog(
+    board: Board, root: Path
+) -> None:
+    asked(board)
+    run_as_ai(
+        board, "Card: Reply", card="Task", no="1", text="Cause is in X.", outcome="ask"
+    )
+    async with running_ui(root) as ui:
+        await ui.press("enter", "question_mark")
+        await ui.type("Thanks")
+        is_small_editor = isinstance(ui.screen, CommentEditorOverlay)
+        drawn = ui.drawn()
+
+    assert is_small_editor
+    assert "Cause is in X." in drawn
+    assert "Thanks" in drawn

@@ -1,4 +1,4 @@
-"""Full-width multi-line editor overlay with Markdown highlighting (05 §5.6)."""
+"""Multi-line editor overlays with Markdown highlighting (05 §5.6, D-59)."""
 
 from typing import ClassVar
 
@@ -12,6 +12,7 @@ from textual.widgets import Label, TextArea
 from mytrello.tui.overlays import HINT_CLASS, ConfirmOverlay
 
 EDITOR_ID = "editor"
+COMMENT_EDITOR_ID = "comment-editor"
 LANGUAGE = "markdown"
 DISCARD_QUESTION = "Discard your changes?"
 
@@ -24,6 +25,8 @@ class EditorOverlay(ModalScreen[str | None]):
         Binding("escape", "cancel", "Cancel", priority=True),
     ]
 
+    FRAME_ID = EDITOR_ID
+
     def __init__(self, prompt: str, value: str) -> None:
         super().__init__()
         self._prompt = prompt
@@ -31,7 +34,7 @@ class EditorOverlay(ModalScreen[str | None]):
 
     def compose(self) -> ComposeResult:
         """Prompt, text area and key hint."""
-        with Vertical(id=EDITOR_ID):
+        with Vertical(id=self.FRAME_ID):
             yield Label(self._prompt)
             yield TextArea(self._value, language=LANGUAGE, soft_wrap=True)
             yield Label("Ctrl+S save · Esc cancel", classes=HINT_CLASS)
@@ -53,3 +56,12 @@ class EditorOverlay(ModalScreen[str | None]):
         if not await self.app.push_screen_wait(ConfirmOverlay(DISCARD_QUESTION)):
             return
         self.dismiss(None)
+
+
+class CommentEditorOverlay(EditorOverlay):
+    """A small editor docked at the bottom, over the command panel (D-59).
+
+    The card and its worklog stay visible above it while the human writes.
+    """
+
+    FRAME_ID = COMMENT_EDITOR_ID

@@ -34,6 +34,10 @@ class Prompts(Protocol):
         """Multi-line editor; None if cancelled."""
         ...
 
+    async def comment(self, prompt: str, value: str) -> str | None:
+        """Small multi-line editor below the view; None if cancelled."""
+        ...
+
     async def pick[T](self, prompt: str, choices: Sequence[Choice[T]]) -> T | None:
         """Fuzzy picker; None if cancelled."""
         ...
