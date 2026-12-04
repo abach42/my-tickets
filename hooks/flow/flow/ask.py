@@ -24,6 +24,7 @@ SESSION_SUFFIX = ".session"
 LOCK_SUFFIX = ".lock"
 STALE_LOCK_SECONDS = 30 * 60
 PERMISSION_MODE = "auto"
+MODEL = "haiku"  # cheapest; override with FLOW_ASK_MODEL (e.g. sonnet, opus)
 ALLOWED_TOOLS = (
     "Bash(mt:*)",
     "Bash(jira:*)",
@@ -110,7 +111,10 @@ def _open_entries(board: FlowBoard, card_id: str) -> str:
 
 
 def _arguments(conversation: Path, prompt: str) -> list[str]:
-    common = ["--permission-mode", PERMISSION_MODE, "--allowedTools", *ALLOWED_TOOLS]
+    model = os.environ.get("FLOW_ASK_MODEL", MODEL)
+    common = [
+        "--model", model, "--permission-mode", PERMISSION_MODE, "--allowedTools", *ALLOWED_TOOLS
+    ]
     if conversation.is_file():
         session = conversation.read_text(encoding="utf-8").strip()
         return ["-p", prompt, "--resume", session, *common]

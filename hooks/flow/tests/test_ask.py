@@ -92,3 +92,19 @@ def test_while_claude_answers_a_second_hook_leaves_the_comment_to_it(board: Boar
 
     assert claude.calls == []
     assert "already answering" in message
+
+
+def test_claude_runs_on_the_cheap_model_unless_flow_ask_model_says_otherwise(
+    board: Board, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    claude = FakeClaude(board, card_id(board))
+    comment(board, "Erste Frage")
+    ask(FlowBoard(board), {"MT_CARD_ID": card_id(board)}, claude)
+    monkeypatch.setenv("FLOW_ASK_MODEL", "sonnet")
+    comment(board, "Zweite Frage")
+
+    ask(FlowBoard(board), {"MT_CARD_ID": card_id(board)}, claude)
+
+    first, second = claude.calls
+    assert first[first.index("--model") + 1] == "haiku"
+    assert second[second.index("--model") + 1] == "sonnet"
