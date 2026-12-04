@@ -1,0 +1,25 @@
+[project]
+name = "incc-flow"
+version = "0.1.0"
+description = "Arend's incc workflow on top of mt: Jira and GitLab steps started by mt hooks"
+requires-python = ">=3.12"
+dependencies = ["mytrello"]
+
+[project.scripts]
+flow = "flow.cli:main"
+
+[tool.uv.sources]
+mytrello = { path = "../..", editable = true }
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["flow"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

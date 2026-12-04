@@ -2,7 +2,7 @@
 name = "mytrello"
 version = "0.1.0"
 description = "Local, file-based Kanban board with a TUI for the human and a CLI for the AI"
-readme = "docs/spec/README.md"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "ruamel.yaml>=0.18",
@@ -37,6 +37,8 @@ asyncio_default_fixture_loop_scope = "function"
 line-length = 88
 target-version = "py312"
 src = ["src", "tests"]
+# hooks/ holds separate projects (e.g. flow) with their own pyproject; 09 binds mt only.
+extend-exclude = ["hooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RET", "PL", "C90", "ARG", "PTH", "ERA", "T20", "ANN", "D"]

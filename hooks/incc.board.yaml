@@ -1,0 +1,19 @@
+lanes: [Wanted, Backlog, In Progress, Open Sessions, Review, Done, Pending]
+view:
+  min_column_width: 20
+labels:
+  jira: blue
+  FEATURE: green
+  Rejected: yellow
+  BUG: red
+  Suggestion: gray
+  my-goal: purple
+  NOT-READY-TODO: red
+hooks:
+  move:
+    - {from: Backlog, to: In Progress, run: flow start}
+    - {from: Review, to: Done, run: flow handover}
+  every:
+    - {minutes: 15, run: flow sync}
+  ask:
+    - {run: flow ask}
