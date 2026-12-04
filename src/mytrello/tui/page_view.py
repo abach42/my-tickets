@@ -92,5 +92,6 @@ class PageCanvas(Widget):
         return LINE_BREAK.join(self._page.lines())
 
     def on_resize(self, event: events.Resize) -> None:
-        """Width and height decide the page and the window."""
+        """Width and height decide the page and the window; draw it again."""
         self._page.resize(Area(event.size.width, event.size.height))
+        self.refresh()

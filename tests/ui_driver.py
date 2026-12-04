@@ -1,5 +1,7 @@
 """The TUI driven by Textual's pilot on a test board, as the human would use it."""
 
+import html
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -80,6 +82,11 @@ class Ui:
     def page(self) -> list[str]:
         canvas = self.card_screen().query_one(PageCanvas)
         return canvas.render().plain.splitlines()
+
+    def drawn(self) -> str:
+        """What the terminal shows, from the screenshot (not the widgets' render)."""
+        svg = self.app.export_screenshot()
+        return html.unescape(re.sub(r"<[^>]+>", "", svg)).replace(" ", " ")
 
     def card_panel(self) -> str:
         return str(self.card_screen().query_one("#panel", Static).render())

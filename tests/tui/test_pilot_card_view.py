@@ -199,3 +199,16 @@ async def test_the_card_view_redraws_when_the_file_changes(
         page = "\n".join(ui.page())
 
     assert "From outside." in page
+
+
+async def test_the_opened_card_is_drawn_on_the_terminal(
+    board: Board, root: Path
+) -> None:
+    run(board, "Card: New", title="Fix login", lane="Backlog", description="Steps")
+    async with running_ui(root) as ui:
+        await ui.press("enter")
+        await ui.pilot.pause(0.2)
+        drawn = ui.drawn()
+
+    assert "Fix login" in drawn
+    assert "Steps" in drawn
