@@ -338,3 +338,13 @@ trailing line break; `session/documents._value` now strips it like every other t
   `WriteEvent.move`, `core/hooks.py` (`Launch`, `Launcher`, `MoveHooks`, `TimerHooks`),
   `wiring.ProcessLauncher`, `Ports.launcher`, `wiring.timer_hooks`, `UiSession.timers`. Tests:
   `tests/core/test_hooks.py`; helpers `RecordingLauncher`, `launcher` fixture, `Ui.launcher`.
+- 2026-12-04, D-58: comments to the AI replace the `?` screen requests. `?` = shortcut of
+  *Ask AI* in both views (`worklog_catalog`), `SummonAction` removed; `session/request.py` and
+  `mt watch` removed, `session/message.py` (`Message`, `with_message`) and `session/messenger.py`
+  (`Messenger`, `SessionBridge.messages`) keep `mt say` (`messages.yaml`). Ask hooks:
+  `domain/hooks.py` (`AiComment`, `AskHook`, `Hooks.asks`), `storage/hook_values.py` (`ask`),
+  `Changeset.record_comment`, `WriteEvent.comment`, `core/hooks.py` (`AskHooks`), wired in
+  `wiring.board_at`. `TuiCopilot.on_write` ends a pause on a comment to the AI; `tui/context`
+  `Summoning` → `AiControl`; `UiSession.clock` removed. Tests: `tests/core/test_hooks.py`,
+  `tests/tui/test_pilot_actions.py`, `tests/cli/test_cli_act_say.py`,
+  `tests/session/test_queue_and_messages.py`.

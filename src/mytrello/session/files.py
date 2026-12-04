@@ -1,6 +1,7 @@
 """The files of a session in the `session` directory below `.mt` (07 §7.2)."""
 
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 from mytrello.domain.errors import MytrelloError
@@ -12,14 +13,14 @@ from mytrello.session.documents import (
     session_document,
 )
 from mytrello.session.heartbeat import SessionInfo
+from mytrello.session.message import Message
 from mytrello.session.proposal import Proposal
 from mytrello.session.queue_documents import (
     actions_document,
-    conversation_document,
+    messages_document,
     read_actions,
-    read_conversation,
+    read_messages,
 )
-from mytrello.session.request import Conversation
 from mytrello.storage.yaml_store import DocumentStore, replace_atomically
 
 SESSION_DIRECTORY = "session"
@@ -27,7 +28,7 @@ SESSION_FILE = "session.yaml"
 SCREEN_FILE = "screen.txt"
 PROPOSALS_FILE = "proposals.yaml"
 ACTIONS_FILE = "actions.yaml"
-REQUESTS_FILE = "requests.yaml"
+MESSAGES_FILE = "messages.yaml"
 ENCODING = "utf-8"
 
 
@@ -74,9 +75,9 @@ class SessionFiles:
         return self._directory / ACTIONS_FILE
 
     @property
-    def requests_file(self) -> Path:
-        """Path of `requests.yaml` (watched by the TUI)."""
-        return self._directory / REQUESTS_FILE
+    def messages_file(self) -> Path:
+        """Path of `messages.yaml` (watched by the TUI)."""
+        return self._directory / MESSAGES_FILE
 
     def actions(self) -> list[Action]:
         """All actions of the session; none if the file is missing."""
@@ -88,15 +89,15 @@ class SessionFiles:
         """Replace `actions.yaml`."""
         self._store.write(self.actions_file, actions_document(actions))
 
-    def conversation(self) -> Conversation:
-        """Requests and messages of the session; none if the file is missing."""
-        if not self.requests_file.is_file():
-            return Conversation()
-        return read_conversation(self._store.read(self.requests_file))
+    def messages(self) -> tuple[Message, ...]:
+        """The AI's messages of the session; none if the file is missing."""
+        if not self.messages_file.is_file():
+            return ()
+        return read_messages(self._store.read(self.messages_file))
 
-    def write_conversation(self, conversation: Conversation) -> None:
-        """Replace `requests.yaml`."""
-        self._store.write(self.requests_file, conversation_document(conversation))
+    def write_messages(self, messages: Sequence[Message]) -> None:
+        """Replace `messages.yaml`."""
+        self._store.write(self.messages_file, messages_document(messages))
 
     def screen(self) -> str:
         """The content of `screen.txt`; empty before the TUI wrote it."""

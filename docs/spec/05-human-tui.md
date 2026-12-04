@@ -56,7 +56,7 @@ discarding changes, Ctrl+S saves).
  Alt+m    Edit lane meaning    Alt+c    Collapse / expand lane Alt+x      Delete lane
  g        Edit labels (board)  b        Edit board description w          Minimum column width
  F5       Reload               k        Check board            q          Quit
- ?        Ask AI about screen  Tab      Accept AI proposal     Del        Reject AI proposal
+ ?        Comment to AI        Tab      Accept AI proposal     Del        Reject AI proposal
  .        Next AI proposal     z        Undo last AI action    Alt+a      Lane AI autonomy…
 ```
 
@@ -68,7 +68,7 @@ discarding changes, Ctrl+S saves).
 - Status line: selected card's id, title, lane, labels, urgent, AI counters.
 - The board reloads automatically when files change on disk.
 - With the AI co-pilot active: AI cursor `◆`, ghost proposals and an activity line above the command
-  panel, see [07-ai-copilot.md](07-ai-copilot.md). The `?`, `Tab`, `Del`, `.`, `z` rows are shown only
+  panel, see [07-ai-copilot.md](07-ai-copilot.md). The `Tab`, `Del`, `.`, `z` rows are shown only
   while a co-pilot feature is in use (live session or undo entries).
 
 ### Width and horizontal scrolling
@@ -132,14 +132,14 @@ The card in full ("in der Totalen"): everything on one scrollable page, command 
 ┃ Yes, 30 minutes. Implement it.                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ─ Commands ──────────────────────────────────────────────────────────────────────────────────────────────────
- a        Ask AI               s        AI comment state…      c          Comment
+ ?        Comment to AI        s        AI comment state…      c          Comment
  e        Edit description     r        Rename card            m          Move to lane…
  d        Mark done            p        Set pending            Shift+←→   Move card to next lane
  u        Urgent on / off      l        Labels…                x          Delete card
  f        Open file            ↑↓ PgUp/Dn Scroll              Home/End   Top / bottom
  Ctrl+P   Command line         Esc      Back to board
- ?        Ask AI about screen  Tab      Accept AI proposal     Del        Reject AI proposal
- .        Next AI proposal     z        Undo last AI action
+ Tab      Accept AI proposal   Del      Reject AI proposal     .          Next AI proposal
+ z        Undo last AI action
 ```
 
 ### Header and description
@@ -166,7 +166,8 @@ The card in full ("in der Totalen"): everything on one scrollable page, command 
   entry waiting for the human (`question`), it opens scrolled to that entry instead.
 
 ### Card commands in the card view
-- *Ask AI* (`a`): the one and only command to talk to the AI, whether or not the AI has written
+- *Ask AI* (`?`, panel: *Comment to AI*; also in the board view on the selected card, D-58): the one
+  and only command to talk to the AI, whether or not the AI has written
   anything yet. Editor → new `ai-task`, state `open`; reference to the latest AI answer and closing of
   open questions happen automatically (see [03-worklog.md](03-worklog.md#33-addressing-the-ai-human-side)).
 - *AI comment state…* (`s`): picker over the card's `You → AI` entries → set `open` / `done` / `rejected`.
@@ -190,7 +191,7 @@ The card in full ("in der Totalen"): everything on one scrollable page, command 
 - Lists all commands of the current screen with their shortcut; typing filters fuzzily by name,
   aliases and description. Enter runs the command.
 - Commands are named in English; aliases include German words (e.g. *Mark done*: done, erledigt, fertig;
-  *Ask AI*: ai, ki, frage, comment).
+  *Ask AI*: ai, ki, frage, comment, kommentar).
 - Every command in the panel is in the command line — both are generated from the command registry
   ([04-architecture.md](04-architecture.md)). The command line additionally lists the registry commands
   that the panel offers only through a composite key (*Add / Remove label* behind `l`, *Mark / Clear

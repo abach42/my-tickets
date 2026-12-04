@@ -1,14 +1,14 @@
-"""The human's side of the co-pilot: summon, pause, interrupt, messages (07 §7.7)."""
+"""The human's side of the co-pilot: pause, interrupt, messages (07 §7.6, §7.7)."""
 
 from dataclasses import dataclass
+from typing import override
 
-from mytrello.domain.timestamp import Clock
+from mytrello.core.events import WriteEvent, WriteListener
 from mytrello.session.bridge import SessionBridge
-from mytrello.session.request import Message
+from mytrello.session.message import Message
 from mytrello.tui.action_player import ActionPlayer
 from mytrello.tui.context import Prompts
 from mytrello.tui.presence import AiPresence
-from mytrello.tui.screen_text import ScreenPublisher
 
 PAUSED = "AI paused · AI: Resume or ? to continue"
 RESUMED = "AI resumed"
@@ -23,21 +23,20 @@ class CopilotParts:
     bridge: SessionBridge
     player: ActionPlayer
     presence: AiPresence
-    publisher: ScreenPublisher
-    clock: Clock
 
 
-class TuiCopilot:
-    """Mediator client on the TUI side: asks the AI, pauses and resumes it.
+class TuiCopilot(WriteListener):
+    """Mediator client on the TUI side: pauses and resumes the AI.
 
     Observer of the board watcher: new `mt say` messages go to the activity
-    line; multi-line ones also open an overlay.
+    line; multi-line ones also open an overlay. Observer of the board's writes:
+    a comment to the AI ends a pause.
     """
 
     def __init__(self, parts: CopilotParts, prompts: Prompts) -> None:
         self._parts = parts
         self._prompts = prompts
-        self._said = len(parts.bridge.summons.messages())
+        self._said = len(parts.bridge.messages.all())
 
     @property
     def presence(self) -> AiPresence:
@@ -61,20 +60,6 @@ class TuiCopilot:
         """Put a line in the activity line."""
         self._parts.presence.say(line)
 
-    def screen(self) -> str:
-        """The screen as the AI sees it now."""
-        view = self._parts.publisher.view
-        if view is None:
-            return ""
-        return view.screen_text()
-
-    def ask(self, text: str, screen: str) -> None:
-        """`?`: a request about the screen; it also ends a pause."""
-        bridge = self._parts.bridge
-        bridge.summons.ask(text, screen, self._parts.clock.now())
-        bridge.resume()
-        self._parts.presence.say(f"Asked AI: {text}")
-
     def resume(self) -> None:
         """*AI: Resume*: `mt act` works again."""
         self._parts.bridge.resume()
@@ -88,9 +73,18 @@ class TuiCopilot:
         self._parts.bridge.pause()
         self._parts.presence.say(PAUSED)
 
+    @override
+    def on_write(self, event: WriteEvent) -> None:
+        """A comment to the AI ends a pause, so the AI can act on it."""
+        if event.comment is None:
+            return
+        if not self._parts.bridge.is_paused():
+            return
+        self.resume()
+
     def on_board_changed(self) -> None:
         """Show what the AI said since the last change."""
-        messages = self._parts.bridge.summons.messages()
+        messages = self._parts.bridge.messages.all()
         new = messages[self._said :]
         self._said = len(messages)
         for message in new:

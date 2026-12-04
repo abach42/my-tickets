@@ -1,4 +1,4 @@
-"""Hooks: commands of the user that mt starts on a card move or periodically (D-57)."""
+"""Hooks: commands mt starts on card moves, timers (D-57) and AI comments (D-58)."""
 
 from dataclasses import dataclass
 
@@ -39,11 +39,29 @@ class TimerHook:
 
 
 @dataclass(frozen=True)
+class AiComment:
+    """A comment the human addressed to the AI (an `ai-task` entry) in one write."""
+
+    card: str
+    title: str
+    no: int
+    text: str
+
+
+@dataclass(frozen=True)
+class AskHook:
+    """`run` is started for every new comment to the AI (*Ask AI*, `?`, `mt ask`)."""
+
+    run: str
+
+
+@dataclass(frozen=True)
 class Hooks:
     """All hooks of a board."""
 
     moves: tuple[MoveHook, ...] = ()
     timers: tuple[TimerHook, ...] = ()
+    asks: tuple[AskHook, ...] = ()
 
     def for_move(self, move: CardMove) -> list[MoveHook]:
         """The hooks the move starts."""

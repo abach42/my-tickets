@@ -15,7 +15,7 @@ from mytrello.tui.actions import (
     TuiAction,
     ViewAction,
 )
-from mytrello.tui.ai_actions import SUMMON, UNDO_LAST
+from mytrello.tui.ai_actions import UNDO_LAST
 from mytrello.tui.collectors import Collectors
 from mytrello.tui.composites import label_toggle, urgent_switch
 from mytrello.tui.context import UndoAccess
@@ -76,6 +76,7 @@ PANEL_TITLES = {
     "Card: Rename": "Rename card",
     "Card: Delete": "Delete card",
     "Card: Add note": "Comment",
+    "Card: Ask AI": "Comment to AI",
     "Card: Move to top": "Move card to top",
     "Card: Move to bottom": "Move card to bottom",
     "Lane: New": "New lane",
@@ -132,7 +133,7 @@ PANEL_ORDER = (
     "Board: Reload",
     "Board: Check",
     "App: Quit",
-    SUMMON.name,
+    "Card: Ask AI",
     ACCEPT.name,
     REJECT.name,
     NEXT.name,

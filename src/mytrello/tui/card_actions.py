@@ -13,7 +13,7 @@ from mytrello.tui.actions import (
     TuiAction,
     ViewAction,
 )
-from mytrello.tui.ai_actions import SUMMON, UNDO_LAST
+from mytrello.tui.ai_actions import UNDO_LAST
 from mytrello.tui.board_actions import CONFIRMED, in_order, panel_title
 from mytrello.tui.collectors import Collectors
 from mytrello.tui.composites import label_toggle, task_state, urgent_switch
@@ -49,7 +49,6 @@ PANEL_ORDER = (
     "Card: Open file",
     COMMAND_LINE,
     BACK.name,
-    SUMMON.name,
     ACCEPT.name,
     REJECT.name,
     NEXT.name,

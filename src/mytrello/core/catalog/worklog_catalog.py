@@ -1,6 +1,7 @@
 """Registry entries of the worklog commands (02 §2.6, 03)."""
 
 from mytrello.core.catalog.params import (
+    BOTH_SCREENS,
     BOTH_SURFACES,
     CARD,
     CARD_SCREEN,
@@ -64,10 +65,10 @@ WORKLOG_COMMANDS = (
         help="Comment addressed to the AI; links to its last answer automatically.",
         build=lambda arguments: AskAi(arguments.text("card"), arguments.text("text")),
         params=(CARD, TEXT),
-        screens=CARD_SCREEN,
+        screens=BOTH_SCREENS,
         actors=HUMAN_ONLY,
-        aliases=("ai", "ki", "frage", "comment", "ask"),
-        shortcut="a",
+        aliases=("ai", "ki", "frage", "comment", "ask", "kommentar"),
+        shortcut="question_mark",
         cli=CliBinding("ask"),
     ),
     CommandSpec(

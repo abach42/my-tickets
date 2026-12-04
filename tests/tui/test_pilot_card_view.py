@@ -8,12 +8,12 @@ from mytrello.tui.card_screen import CardScreen
 from ui_driver import running_ui
 
 PANEL_ROWS = [
-    "a Ask AI s AI comment state… c Comment",
+    "? Comment to AI s AI comment state… c Comment",
     "e Edit description r Rename card m Move to lane…",
     "d Mark done p Set pending Shift+←→ Move card to next lane",
     "u Urgent on / off l Labels… x Delete card",
     "f Open file ↑↓ PgUp/Dn Scroll Home/End Top / bottom",
-    "Ctrl+P Command line Esc Back to board ? Ask AI about screen",
+    "Ctrl+P Command line Esc Back to board",
 ]
 
 
@@ -64,13 +64,13 @@ async def test_c_adds_a_comment(board: Board, root: Path) -> None:
     assert "│ Looked at it" in "\n".join(page)
 
 
-async def test_a_asks_the_ai_and_links_to_its_last_answer(
+async def test_question_mark_comments_to_the_ai_and_links_to_its_last_answer(
     board: Board, root: Path
 ) -> None:
     asked(board)
     run_as_ai(board, "Card: Reply", card="Task", no="1", text="Which?", outcome="ask")
     async with running_ui(root) as ui:
-        await ui.press("enter", "a")
+        await ui.press("enter", "question_mark")
         await ui.type("The first one")
         await ui.press("ctrl+s")
 

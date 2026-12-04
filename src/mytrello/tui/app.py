@@ -10,7 +10,6 @@ from textual.app import App
 
 from mytrello.core.board import Board
 from mytrello.core.hooks import TimerHooks
-from mytrello.domain.timestamp import Clock
 from mytrello.session.bridge import SessionBridge
 from mytrello.session.heartbeat import HEARTBEAT_SECONDS
 from mytrello.tui.action_player import ActionPlayer, CommandRunner, Playback, Stage
@@ -73,7 +72,6 @@ class UiSession:
     undo: UndoStore
     trash: UndoStore
     timers: TimerHooks
-    clock: Clock
     stopwatch: Stopwatch = field(default_factory=MonotonicStopwatch)
 
 
@@ -125,9 +123,7 @@ class MytrelloApp(App[None]):
         stage = AppStage(self, self._publisher, presence)
         playback = Playback(session.bridge.queue, CommandRunner(session.board), stage)
         self.player = ActionPlayer(playback, session.stopwatch)
-        parts = CopilotParts(
-            session.bridge, self.player, presence, self._publisher, session.clock
-        )
+        parts = CopilotParts(session.bridge, self.player, presence)
         self.copilot = TuiCopilot(parts, self._prompts)
 
     def on_mount(self) -> None:
@@ -135,6 +131,7 @@ class MytrelloApp(App[None]):
         session = self._session
         session.watcher.subscribe(self.player)
         session.watcher.subscribe(self.copilot)
+        session.board.subscribe(self.copilot)
         screen = self._board_screen()
         self.push_screen(screen)
         session.watcher.subscribe(screen)
@@ -187,7 +184,7 @@ def ui_session(root: Path, ports: Ports, report: CollectedProblems) -> UiSession
     board = open_board(root, ports)
     trash = trash_store(root, ports)
     timers = timer_hooks(root, ports)
-    return UiSession(board, report, watcher, bridge, undo, trash, timers, ports.clock)
+    return UiSession(board, report, watcher, bridge, undo, trash, timers)
 
 
 def run_ui(root: Path) -> None:

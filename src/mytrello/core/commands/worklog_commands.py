@@ -14,6 +14,7 @@ from mytrello.domain.entries import (
     ReplyOutcome,
     plan_ask,
 )
+from mytrello.domain.hooks import AiComment
 from mytrello.domain.worklog import TaskState
 
 
@@ -59,6 +60,8 @@ class AskAi(WriteCommand):
             document.set_task_state(question, TaskState.DONE)
         document.append_entry(plan.task)
         CardStager(context).stage(document, card, card.path)
+        comment = AiComment(str(card.id), card.title, plan.task.no, plan.task.text)
+        context.changes.record_comment(comment)
         context.changes.describe(f"{card.id} AI task #{plan.task.no} added")
 
 

@@ -1,4 +1,4 @@
-"""Starting the board's hooks: on card moves and periodically (D-57)."""
+"""Starting the board's hooks: card moves, timers (D-57), AI comments (D-58)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ from typing import Protocol, override
 
 from mytrello.core.events import WriteEvent, WriteListener
 from mytrello.core.repository import BoardRepository
-from mytrello.domain.hooks import CardMove, TimerHook
+from mytrello.domain.hooks import AiComment, CardMove, TimerHook
 
 LOG_FILE = "hooks.log"
 BOARD_VARIABLE = "MT_BOARD"
@@ -77,3 +77,33 @@ class TimerHooks:
         self._launcher.launch(
             Launch(hook.run, environment, layout.tool_directory / LOG_FILE)
         )
+
+
+def ask_environment(root: Path, comment: AiComment) -> dict[str, str]:
+    """What an ask hook learns about the comment to the AI, as environment variables."""
+    return {
+        BOARD_VARIABLE: str(root),
+        "MT_CARD_ID": comment.card,
+        "MT_CARD_TITLE": comment.title,
+        "MT_ENTRY_NO": str(comment.no),
+        "MT_TEXT": comment.text,
+    }
+
+
+class AskHooks(WriteListener):
+    """Observer: a write that adds a comment to the AI starts the ask hooks."""
+
+    def __init__(self, board: BoardRepository, launcher: Launcher) -> None:
+        self._board = board
+        self._launcher = launcher
+
+    @override
+    def on_write(self, event: WriteEvent) -> None:
+        comment = event.comment
+        if comment is None:
+            return
+        layout = self._board.layout
+        environment = ask_environment(layout.root, comment)
+        log = layout.tool_directory / LOG_FILE
+        for hook in self._board.settings().hooks.asks:
+            self._launcher.launch(Launch(hook.run, environment, log))

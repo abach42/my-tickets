@@ -89,7 +89,7 @@ labels:                              # freely configurable labels, see 02-card.m
 view:
   min_column_width: 20               # lanes share the width but never get narrower, see 05
   collapsed: [Done]                  # lanes shown as narrow strips (default: Done)
-hooks:                               # optional, D-57
+hooks:                               # optional, D-57, D-58
   move:                              # started when a card moves from one lane to another
     - from: Backlog
       to: In Progress
@@ -97,6 +97,8 @@ hooks:                               # optional, D-57
   every:                             # started when `mt ui` starts, then every n minutes
     - minutes: 15
       run: flow sync
+  ask:                               # started for every new comment to the AI
+    - run: flow ask                  # e.g. a script that lets an AI answer it
 ```
 
 Unknown keys are preserved untouched.
@@ -110,6 +112,10 @@ mt itself never talks to other systems; hooks let the user connect it to them.
   `MT_BOARD`, `MT_CARD_ID`, `MT_CARD_TITLE`, `MT_FROM`, `MT_TO`.
 - A **timer hook** starts when `mt ui` starts and then every `minutes` while it runs (`MT_BOARD`
   only). Without a running TUI nothing periodic happens.
+- An **ask hook** starts when a write adds a comment to the AI (`ai-task`, 03 §3.3) — `?` in the
+  TUI or `mt ask`. The environment carries `MT_BOARD`, `MT_CARD_ID`, `MT_CARD_TITLE`,
+  `MT_ENTRY_NO` (the new entry) and `MT_TEXT`. It lets the user bring up an AI that answers with
+  `mt reply` into the same worklog (03 §3.5).
 - Hooks run through the shell in the background; mt does not wait for them. Their output is
   appended to `.mt/hooks.log`. A hook that wants to report back writes to the board with `mt`.
 - An invalid `hooks` section makes the board settings invalid; `mt check` reports it.

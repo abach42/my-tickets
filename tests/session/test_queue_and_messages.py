@@ -7,7 +7,6 @@ from mytrello.domain.errors import NoSessionError, NotAllowedError, NotFoundErro
 from mytrello.session.action import ActionState, Outcome
 from mytrello.session.bridge import SessionBridge
 from mytrello.session.proposal import ProposedCommand
-from mytrello.session.request import RequestState
 
 URGENT = ProposedCommand("Card: Mark urgent", {"card": "T001"})
 NOTE = ProposedCommand("Card: Add note", {"card": "T001", "text": "a\nb"})
@@ -85,40 +84,11 @@ def test_actions_need_a_live_session(tmp_path: Path) -> None:
         bridge.queue.enqueue([URGENT], START)
 
 
-def test_a_request_waits_until_it_is_delivered(bridge: SessionBridge) -> None:
-    bridge.summons.ask("What is stuck?", "view: board\n----\n", START)
-    request = bridge.summons.next_waiting()
-    assert request is not None
+def test_saying_adds_a_message(bridge: SessionBridge) -> None:
+    bridge.messages.say("3 proposals ready.\nSee Backlog.", START)
+    bridge.messages.say("Done.", START)
 
-    bridge.summons.deliver(request.id)
+    first, second = bridge.messages.all()
 
-    assert (request.id, request.text) == ("R1", "What is stuck?")
-    assert request.screen == "view: board\n----"
-    assert bridge.summons.next_waiting() is None
-
-
-def test_saying_with_re_answers_the_request(bridge: SessionBridge) -> None:
-    bridge.summons.ask("What is stuck?", "s", START)
-
-    bridge.summons.say("Two cards wait for review.", "R1", START)
-
-    [request] = bridge.summons.requests()
-    [message] = bridge.summons.messages()
-    assert (request.state, request.answer) == (
-        RequestState.ANSWERED,
-        "Two cards wait for review.",
-    )
-    assert (message.id, message.re) == ("M1", "R1")
-
-
-def test_saying_without_re_is_a_plain_message(bridge: SessionBridge) -> None:
-    bridge.summons.say("3 proposals ready.\nSee Backlog.", "", START)
-
-    [message] = bridge.summons.messages()
-
-    assert (message.text, message.re) == ("3 proposals ready.\nSee Backlog.", "")
-
-
-def test_answering_an_unknown_request_fails(bridge: SessionBridge) -> None:
-    with pytest.raises(NotFoundError, match="request R4 not found"):
-        bridge.summons.say("x", "R4", START)
+    assert (first.id, first.text) == ("M1", "3 proposals ready.\nSee Backlog.")
+    assert second.id == "M2"

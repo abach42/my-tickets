@@ -65,8 +65,8 @@ worklog:
 
 ## 3.3 Addressing the AI (human side)
 
-The human addresses the AI from the opened card in the TUI (see [05-human-tui.md](05-human-tui.md#54-card-view)),
-or with `mt ask <id> "text"` in the CLI:
+The human addresses the AI with `?` on the selected card in the board view or in the opened card
+(see [05-human-tui.md](05-human-tui.md#54-card-view)), or with `mt ask <id> "text"` in the CLI:
 
 There is exactly **one** command: *Ask AI*. The human does not need to know whether the AI has
 already written something; the tool works out the context:
@@ -95,7 +95,8 @@ already written something; the tool works out the context:
    `--close` (→ `done`), `--reject` (→ `rejected`), `--ask` (→ `question`).
 4. Additional documentation of what the AI did goes into `note` entries.
 
-The tool itself never calls an AI.
+The tool itself never calls an AI. An `ask` hook (01 §1.6, D-58) can start one for every new
+comment to the AI.
 
 ## 3.6 Extraction by external programs
 

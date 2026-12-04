@@ -13,7 +13,13 @@ from mytrello.core.board import Board
 from mytrello.core.cards import CardRepository
 from mytrello.core.catalog import build_registry
 from mytrello.core.events import WriteNotifier
-from mytrello.core.hooks import Launch, Launcher, MoveHooks, TimerHooks
+from mytrello.core.hooks import (
+    AskHooks,
+    Launch,
+    Launcher,
+    MoveHooks,
+    TimerHooks,
+)
 from mytrello.core.pipeline import (
     ActorCheck,
     FileOpener,
@@ -100,6 +106,7 @@ def board_at(root: Path, ports: Ports) -> Board:
     )
     facade = Board(services, build_registry())
     facade.subscribe(MoveHooks(board, ports.launcher))
+    facade.subscribe(AskHooks(board, ports.launcher))
     return facade
 
 

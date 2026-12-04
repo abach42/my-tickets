@@ -17,7 +17,7 @@ Status: **draft 1.0**. Items marked **[OPEN]** need a decision; all of them are 
 | [04-architecture.md](04-architecture.md) | Core, command registry, file format rules, file handling, tech stack |
 | [05-human-tui.md](05-human-tui.md) | Human surface: TUI — board view, card view, always-visible commands with shortcuts, command line |
 | [06-ai-cli.md](06-ai-cli.md) | CLI `mt`: designed for the AI, usable by a human; actor, AI rules |
-| [07-ai-copilot.md](07-ai-copilot.md) | Optional: AI works visibly inside the TUI — shared focus, ghost proposals, lane autonomy, undo, summon |
+| [07-ai-copilot.md](07-ai-copilot.md) | Optional: AI works visibly inside the TUI — shared focus, ghost proposals, lane autonomy, undo, comment to the AI |
 | [08-implementation-plan.md](08-implementation-plan.md) | Phases (one session each), status, handover notes |
 | [09-coding-standards.md](09-coding-standards.md) | Design patterns, SOLID, guard clauses / no `else`, strict clean code, enforcement |
 | [decisions.md](decisions.md) | Decision log |

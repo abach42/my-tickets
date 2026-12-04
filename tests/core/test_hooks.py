@@ -102,3 +102,36 @@ def test_a_hook_without_run_is_reported_by_check(board: Board, root: Path) -> No
     messages = [problem.message for problem in board.problems()]
 
     assert any("hook needs 'run'" in message for message in messages)
+
+
+@pytest.fixture
+def asking(board: Board, root: Path) -> Board:
+    with (root / ".board.yaml").open("a", encoding="utf-8") as board_file:
+        board_file.write("hooks:\n  ask:\n    - run: ask-claude\n")
+    return board
+
+
+def test_a_comment_to_the_ai_starts_the_ask_hook_with_the_comment(
+    asking: Board, root: Path, launcher: RecordingLauncher
+) -> None:
+    card = new_card(asking, "INCA-1 Fix login")
+
+    run(asking, "Card: Ask AI", card=str(card.id), text="Why does it fail?")
+
+    [launch] = launcher.launched
+    assert launch.command == "ask-claude"
+    assert launch.environment == {
+        "MT_BOARD": str(root),
+        "MT_CARD_ID": "T001",
+        "MT_CARD_TITLE": "INCA-1 Fix login",
+        "MT_ENTRY_NO": "1",
+        "MT_TEXT": "Why does it fail?",
+    }
+
+
+def test_a_note_starts_no_ask_hook(asking: Board, launcher: RecordingLauncher) -> None:
+    card = new_card(asking, "Fix login")
+
+    run(asking, "Card: Add note", card=str(card.id), text="Reproduced.")
+
+    assert launcher.launched == []

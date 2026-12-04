@@ -1,4 +1,4 @@
-"""Adapter: `actions.yaml` and `requests.yaml` as YAML documents (07 §7.6, §7.7)."""
+"""Adapter: `actions.yaml` and `messages.yaml` as YAML documents (07 §7.6, §7.7)."""
 
 from collections.abc import Sequence
 from typing import Any
@@ -9,13 +9,12 @@ from mytrello.domain.errors import InvalidValueError
 from mytrello.domain.timestamp import Timestamp
 from mytrello.session.action import Action, ActionState
 from mytrello.session.documents import arguments_data, read_command
+from mytrello.session.message import Message
 from mytrello.session.proposal import CARD
-from mytrello.session.request import Conversation, Message, Request, RequestState
 from mytrello.storage.values import block_text, quoted_timestamp, read_text
 from mytrello.storage.yaml_store import YamlDocument
 
 ACTIONS = "actions"
-REQUESTS = "requests"
 MESSAGES = "messages"
 LINE_END = "\n"
 INVALID = (KeyError, TypeError, ValueError, AttributeError)
@@ -37,27 +36,20 @@ def read_actions(document: YamlDocument) -> list[Action]:
         raise InvalidValueError(f"invalid actions file: {error}") from error
 
 
-def conversation_document(conversation: Conversation) -> YamlDocument:
-    """`requests.yaml` with the requests and messages of the session."""
+def messages_document(messages: Sequence[Message]) -> YamlDocument:
+    """`messages.yaml` with the AI's messages of the session."""
     data = CommentedMap()
-    data[REQUESTS] = CommentedSeq(
-        [_request_data(request) for request in conversation.requests]
-    )
-    data[MESSAGES] = CommentedSeq(
-        [_message_data(message) for message in conversation.messages]
-    )
+    data[MESSAGES] = CommentedSeq([_message_data(message) for message in messages])
     return YamlDocument(data)
 
 
-def read_conversation(document: YamlDocument) -> Conversation:
-    """The content of `requests.yaml`; raises InvalidValueError if invalid."""
-    data: Any = document.data
+def read_messages(document: YamlDocument) -> tuple[Message, ...]:
+    """The messages in `messages.yaml`; raises InvalidValueError if invalid."""
+    items: Any = document.data.get(MESSAGES) or []
     try:
-        requests = tuple(_request(item) for item in data.get(REQUESTS) or [])
-        messages = tuple(_message(item) for item in data.get(MESSAGES) or [])
+        return tuple(_message(item) for item in items)
     except INVALID as error:
-        raise InvalidValueError(f"invalid requests file: {error}") from error
-    return Conversation(requests, messages)
+        raise InvalidValueError(f"invalid messages file: {error}") from error
 
 
 def _action_data(action: Action) -> Any:
@@ -82,31 +74,8 @@ def _action(data: Any) -> Action:
     )
 
 
-def _request_data(request: Request) -> Any:
-    data = _head(request.id, request.at)
-    data["state"] = str(request.state)
-    data["delivered"] = request.is_delivered
-    data["text"] = _text(request.text)
-    data["screen"] = block_text(request.screen)
-    _put_text(data, "answer", request.answer)
-    return data
-
-
-def _request(data: Any) -> Request:
-    return Request(
-        id=str(data["id"]),
-        at=Timestamp(str(data["at"])),
-        state=RequestState(str(data["state"])),
-        text=read_text(data.get("text")),
-        screen=read_text(data.get("screen")),
-        answer=read_text(data.get("answer")),
-        is_delivered=data.get("delivered") is True,
-    )
-
-
 def _message_data(message: Message) -> Any:
     data = _head(message.id, message.at)
-    data["re"] = message.re
     data["text"] = _text(message.text)
     return data
 
@@ -116,7 +85,6 @@ def _message(data: Any) -> Message:
         id=str(data["id"]),
         at=Timestamp(str(data["at"])),
         text=read_text(data.get("text")),
-        re=read_text(data.get("re")),
     )
 
 

@@ -1,4 +1,4 @@
-"""Actions on the AI of the session: summon, undo, resume (07 §7.6, §7.7, §7.9)."""
+"""Actions on the AI of the session: undo, resume (07 §7.6, §7.9)."""
 
 from typing import override
 
@@ -6,14 +6,7 @@ from mytrello.tui.actions import ActionInfo, TuiAction
 from mytrello.tui.context import ActionContext, BoardAccess, Choice
 from mytrello.undo.entry import UndoEntry
 
-ASK_PROMPT = "Ask AI about this screen"
 NOTHING_TO_UNDO = "No AI action to undo."
-SUMMON = ActionInfo(
-    "AI: Ask about this screen",
-    "Ask AI about screen",
-    "question_mark",
-    "ai ki summon frage fragen screen",
-)
 UNDO_LAST = ActionInfo(
     "AI: Undo last action", "Undo last AI action", "z", "ai ki undo rückgängig"
 )
@@ -24,18 +17,6 @@ UNDO_PICK = ActionInfo(
     "ai ki undo rückgängig choose pick auswählen",
 )
 RESUME = ActionInfo("AI: Resume", "Resume AI", None, "ai ki resume pause fortsetzen")
-
-
-class SummonAction(TuiAction):
-    """Command: asks the AI about the screen as it is now (`?`)."""
-
-    @override
-    async def run(self, context: ActionContext) -> None:
-        screen = context.copilot.screen()
-        text = await context.prompts.line(ASK_PROMPT, "")
-        if text is None or not text.strip():
-            return
-        context.copilot.ask(text.strip(), screen)
 
 
 class ResumeAction(TuiAction):
@@ -101,7 +82,6 @@ def entry_line(entry: UndoEntry) -> str:
 def ai_actions() -> list[TuiAction]:
     """The session actions of board and card view."""
     return [
-        SummonAction(SUMMON),
         UndoLastAction(UNDO_LAST),
         UndoPickAction(UNDO_PICK),
         ResumeAction(RESUME),

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Protocol, override
 
 from mytrello.domain.errors import AlreadyExistsError
-from mytrello.domain.hooks import CardMove
+from mytrello.domain.hooks import AiComment, CardMove
 from mytrello.storage.yaml_store import DocumentStore, YamlDocument
 
 
@@ -117,6 +117,7 @@ class Changeset:
     operations: list[FileOperation] = field(default_factory=list)
     summary: str = ""
     move: CardMove | None = None
+    comment: AiComment | None = None
 
     def add(self, operation: FileOperation) -> None:
         """Stage one more operation."""
@@ -125,6 +126,10 @@ class Changeset:
     def record_move(self, move: CardMove) -> None:
         """The write moves a card to another lane (for move hooks, D-57)."""
         self.move = move
+
+    def record_comment(self, comment: AiComment) -> None:
+        """The write adds a comment to the AI (for ask hooks, D-58)."""
+        self.comment = comment
 
     def describe(self, summary: str) -> None:
         """Set the one-line description of what the command did."""

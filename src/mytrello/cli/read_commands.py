@@ -44,7 +44,9 @@ COPILOT_RULES = (
     "is clear.",
     "Give every proposal a short, concrete reason.",
     "Read rejected proposals (`mt proposals --all`) and do not repeat them.",
-    "Stop when paused; resume only after a new `?` request.",
+    "Stop when paused; resume only after the human resumes or comments to the AI.",
+    "Answer comments to the AI (`mt tasks`) with `mt reply`; `mt say` only for "
+    "short notices.",
 )
 
 

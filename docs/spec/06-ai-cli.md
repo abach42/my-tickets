@@ -104,7 +104,7 @@ Not in the CLI: deleting cards and lanes (TUI only, with confirmation).
 
 ## 6.4a Co-pilot commands
 
-`mt screen`, `mt propose`, `mt proposals`, `mt act`, `mt watch`, `mt say` — see
+`mt screen`, `mt propose`, `mt proposals`, `mt act`, `mt say` — see
 [07-ai-copilot.md](07-ai-copilot.md#78-cli-commands-for-the-co-pilot). Lane autonomy (07 §7.5) applies
 to all write commands with actor `ai`; every AI write is recorded for undo (07 §7.6).
 

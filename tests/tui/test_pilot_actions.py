@@ -3,6 +3,7 @@ from pathlib import Path
 from helpers import START, new_card, run, titles
 from mytrello.core.board import Board
 from mytrello.core.registry import ArgumentValue
+from mytrello.domain.worklog import EntryType
 from mytrello.session.action import ActionState
 from mytrello.session.proposal import ProposedCommand
 from ui_driver import Ui, activity, running_ui
@@ -115,21 +116,32 @@ async def test_resume_ends_the_pause(board: Board, root: Path) -> None:
     assert not is_paused
 
 
-async def test_summon_writes_a_request_with_the_screen(
+async def test_question_mark_on_the_board_comments_to_the_ai_on_the_selected_card(
     board: Board, root: Path
 ) -> None:
+    new_card(board, "Fix login")
+    with (root / ".board.yaml").open("a", encoding="utf-8") as board_file:
+        board_file.write("hooks:\n  ask:\n    - run: ask-claude\n")
+    async with running_ui(root) as ui:
+        await ui.press("question_mark")
+        await ui.type("Why does it fail")
+        await ui.press("ctrl+s")
+        [launch] = ui.launcher.launched
+
+    [entry] = board.card("Fix login").worklog.entries
+    assert (entry.type, entry.text) == (EntryType.AI_TASK, "Why does it fail")
+    assert launch.environment["MT_ENTRY_NO"] == "1"
+
+
+async def test_a_comment_to_the_ai_ends_the_pause(board: Board, root: Path) -> None:
     new_card(board, "Fix login")
     async with running_ui(root) as ui:
         ui.session.bridge.pause()
         await ui.press("question_mark")
-        await ui.type("What is stuck")
-        await ui.press("enter")
-        [request] = ui.session.bridge.summons.requests()
+        await ui.type("Go on")
+        await ui.press("ctrl+s")
         is_paused = ui.session.bridge.is_paused()
 
-    assert request.text == "What is stuck"
-    assert request.screen.startswith("view: board")
-    assert "Fix login" in request.screen
     assert not is_paused
 
 
@@ -138,7 +150,7 @@ async def test_a_message_of_the_ai_shows_in_the_activity_line(
 ) -> None:
     new_card(board, "Fix login")
     async with running_ui(root) as ui:
-        ui.session.bridge.summons.say("3 proposals for Backlog ready.", "", START)
+        ui.session.bridge.messages.say("3 proposals for Backlog ready.", START)
         ui.session.watcher.poll()
         await ui.press()
         line = activity(ui)
@@ -149,7 +161,7 @@ async def test_a_message_of_the_ai_shows_in_the_activity_line(
 async def test_esc_clears_the_activity_line_first(board: Board, root: Path) -> None:
     new_card(board, "Fix login")
     async with running_ui(root) as ui:
-        ui.session.bridge.summons.say("Hello.", "", START)
+        ui.session.bridge.messages.say("Hello.", START)
         ui.session.watcher.poll()
         await ui.press()
         await ui.press("escape")
@@ -163,7 +175,7 @@ async def test_the_activity_line_is_part_of_the_screen_file(
 ) -> None:
     new_card(board, "Fix login")
     async with running_ui(root) as ui:
-        ui.session.bridge.summons.say("Hello.", "", START)
+        ui.session.bridge.messages.say("Hello.", START)
         ui.session.watcher.poll()
         await ui.press()
         text = ui.board_screen().screen_text()
@@ -202,7 +214,7 @@ async def test_a_new_proposal_moves_the_ai_cursor(board: Board, root: Path) -> N
 async def test_a_long_message_also_opens_an_overlay(board: Board, root: Path) -> None:
     new_card(board, "Fix login")
     async with running_ui(root) as ui:
-        ui.session.bridge.summons.say("Two cards wait.\nBoth in Review.", "", START)
+        ui.session.bridge.messages.say("Two cards wait.\nBoth in Review.", START)
         ui.session.watcher.poll()
         await ui.press()
         overlay = ui.screen

@@ -4,17 +4,18 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from mytrello.domain.actor import Actor
-from mytrello.domain.hooks import CardMove
+from mytrello.domain.hooks import AiComment, CardMove
 
 
 @dataclass(frozen=True)
 class WriteEvent:
-    """A completed write: who ran which command, the summary, a card move if any."""
+    """A completed write: actor, command, summary, a card move or AI comment if any."""
 
     actor: Actor
     command: str
     summary: str
     move: CardMove | None = None
+    comment: AiComment | None = None
 
 
 class WriteListener(Protocol):

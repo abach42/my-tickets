@@ -178,7 +178,11 @@ class WriteCommand(ABC, Command):
         changes.persist(services.board.store)
         services.snapshots.seal(invocation, changes)
         event = WriteEvent(
-            invocation.actor, invocation.command, changes.summary, changes.move
+            invocation.actor,
+            invocation.command,
+            changes.summary,
+            changes.move,
+            changes.comment,
         )
         services.notifier.publish(event)
 

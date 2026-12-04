@@ -9,6 +9,7 @@ from mytrello.domain.timestamp import Timestamp
 from mytrello.session.action_queue import ActionQueue
 from mytrello.session.files import SessionFiles
 from mytrello.session.heartbeat import SessionInfo, Ticker
+from mytrello.session.messenger import Messenger
 from mytrello.session.proposal import (
     Proposal,
     ProposalState,
@@ -16,7 +17,6 @@ from mytrello.session.proposal import (
     next_proposal_id,
     pending,
 )
-from mytrello.session.summons import Summons
 
 NO_SESSION = "no TUI session"
 SESSION_RUNNING = "a TUI session is already running on this board"
@@ -114,15 +114,15 @@ class SessionBridge:
         return ActionQueue(self._files, self)
 
     @property
-    def summons(self) -> Summons:
-        """The human's `?` requests and the AI's messages (07 §7.7)."""
-        return Summons(self._files, self)
+    def messages(self) -> Messenger:
+        """The AI's messages to the human (07 §7.7)."""
+        return Messenger(self._files, self)
 
     @property
     def watched_files(self) -> tuple[Path, ...]:
-        """The files the TUI watches: proposals, actions, requests."""
+        """The files the TUI watches: proposals, actions, messages."""
         files = self._files
-        return (files.proposals_file, files.actions_file, files.requests_file)
+        return (files.proposals_file, files.actions_file, files.messages_file)
 
     def is_paused(self) -> bool:
         """Whether the human has paused the AI's actions."""

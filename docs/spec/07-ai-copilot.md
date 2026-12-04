@@ -21,7 +21,7 @@ Five building blocks:
 | 2 | Ghost proposals | The AI places faint proposals where they would take effect; `Tab` accepts, `Del` rejects. |
 | 3 | Lane autonomy | Per lane: the AI may act, only propose, or not touch. |
 | 4 | Visible action + undo | The AI has its own cursor, every AI action is announced, undoable, interruptible. |
-| 5 | Summon (`?`) | The human calls the AI to the current screen with a question or a request. |
+| 5 | Comment to the AI (`?`) | The human writes a comment to the AI on the selected card; the AI answers in the worklog. |
 
 The tool still never calls an AI (D-11). An AI runs outside (any agent that can execute shell commands)
 and talks to the TUI through the CLI.
@@ -37,10 +37,10 @@ never a lane. All exchange happens through these files; there is no socket, no s
 | `screen.txt` | TUI | AI via `mt screen` | Current screen as plain text + focus header (7.3) |
 | `proposals.yaml` | AI via `mt propose`; TUI updates `state` | both | Ghost proposals (7.4) |
 | `actions.yaml` | AI via `mt act`; TUI updates `state` | both | Action queue executed by the TUI (7.6) |
-| `requests.yaml` | TUI (`?`); AI via `mt say` | both | Human requests and AI answers (7.7) |
+| `messages.yaml` | AI via `mt say` | TUI | Short messages of the AI for the activity line (7.7) |
 
 - A session is **alive** if `session.yaml` exists and `heartbeat` is younger than 10 s.
-  Session commands (`screen`, `propose`, `act`, `watch`, `say`) fail with
+  Session commands (`screen`, `propose`, `act`, `say`) fail with
   `ERR: no TUI session` otherwise.
 - On normal exit the TUI deletes the session directory. A stale directory (dead heartbeat) is
   removed by the next TUI start.
@@ -215,42 +215,22 @@ recorded in `<board-root>\.mt\undo\` (outside the session, survives restarts):
 - Any human key press while AI actions are queued cancels the remaining queue
   (`state: cancelled`) and sets `ai_paused: true` in `session.yaml`.
 - While paused, `mt act` fails with `ERR: paused by human`; proposals are still accepted.
-- Pause ends with the command *AI: Resume* or when the human summons the AI with `?`.
+- Pause ends with the command *AI: Resume* or when the human writes a comment to the AI (`?`).
 - While an editor or input is open (`editor` ≠ `none`), queued actions wait.
 
-## 7.7 Block 5 — Summon (`?`)
+## 7.7 Block 5 — Comment to the AI (`?`)
 
-`?` opens a single-line input "Ask AI about this screen". Enter writes a request:
+The human talks to the AI only through the card's worklog (D-58). `?` is the key of *Ask AI*
+(03 §3.3) in the board view (selected card) and in the card view: the editor opens, the text
+becomes an `ai-task` entry ("comment to the AI"). The AI answers with `mt reply` — a `reply` entry
+that refers to the comment — and documents its work in `note` entries (03 §3.5). The conversation
+is therefore permanent, visible in the card view and independent of a running TUI.
 
-```yaml
-- id: R2
-  at: "2026-12-02 14:10"
-  state: open               # open | answered
-  text: What is stuck here?
-  screen: |                 # snapshot of screen.txt at the time of the request
-    view: board
-    ...
-  answer:                   # filled by mt say --re R2
-```
-
-- The AI waits for requests with `mt watch` (blocks until a new open request appears, then prints its
-  id, text and screen snapshot; `--timeout <s>` optional). A request printed once is marked
-  `delivered` and not printed again (D-54).
-- The AI answers with any mix of: proposals, actions, and a text answer `mt say --re R2 "text"`.
-  `mt say` shows the text in the activity line (multi-line answers in a small overlay, Esc closes)
-  and sets the request to `answered`.
-- `mt say "text"` without `--re` is an unsolicited message (e.g. "3 proposals for Backlog ready").
-
-### `?` versus *Ask AI* (`a`)
-
-| | `?` Summon | `a` Ask AI |
-|---|-----------|------------|
-| About | the current screen | one card |
-| Lifetime | session only | permanent, in the card's worklog |
-| Needs a running AI | yes (`mt watch`) | no, picked up any time via `mt tasks` |
-| Typical | "tidy this lane", "what is stuck?" | "find the cause of this bug" |
-
-If a summon conversation produces something worth keeping, the AI writes a `note` on the card.
+- An `ask` hook (01 §1.6) starts a command for every new comment to the AI, e.g. a script that
+  runs an AI on it. Without a hook, an AI picks the comments up with `mt tasks`.
+- `mt say "text"` shows a short message in the activity line (multi-line messages in a small
+  overlay, Esc closes), e.g. "3 proposals for Backlog ready". It is not part of the conversation
+  and lives only as long as the session (`messages.yaml`).
 
 ## 7.8 CLI commands for the co-pilot
 
@@ -259,8 +239,7 @@ mt screen [--head]                         # current screen (+ focus header)
 mt propose <card|-> <command> <args…> --reason "…"
 mt proposals [--all]                       # pending (or all) proposals with state
 mt act <card|-> <command> <args…>          # executed visibly by the TUI, waits for the result
-mt watch [--timeout <s>]                   # wait for the next ? request
-mt say [--re <R-id>] "text"                # message to the human
+mt say "text"                              # short message to the human (activity line)
 ```
 
 All require a live session (7.2) and actor `ai` (except `mt screen`, `mt proposals`: read-only).
@@ -269,7 +248,6 @@ All require a live session (7.2) and actor `ai` (except `mt screen`, `mt proposa
 
 | Command | Key | Screen |
 |---------|-----|--------|
-| AI: Ask about this screen | `?` | board, card |
 | AI: Accept proposal | `Tab` | board, card |
 | AI: Reject proposal | `Del` | board, card |
 | AI: Next proposal | `.` | board, card |
@@ -286,4 +264,5 @@ All require a live session (7.2) and actor `ai` (except `mt screen`, `mt proposa
 3. Prefer proposals; act directly only where the lane allows it and the intent is clear.
 4. Give every proposal a short, concrete reason.
 5. Read rejected proposals (`mt proposals --all`) and do not repeat them.
-6. Stop when paused; resume only after a new `?` request.
+6. Stop when paused; resume only after the human resumes or comments to the AI.
+7. Answer comments to the AI (`mt tasks`) with `mt reply`; `mt say` only for short notices.

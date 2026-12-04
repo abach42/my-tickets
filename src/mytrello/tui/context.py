@@ -84,16 +84,8 @@ class ProposalAccess(Protocol):
         ...
 
 
-class Summoning(Protocol):
-    """The human talks to the AI in the session (07 §7.7)."""
-
-    def screen(self) -> str:
-        """The screen as the AI sees it now."""
-        ...
-
-    def ask(self, text: str, screen: str) -> None:
-        """`?`: a request about the screen; it also ends a pause."""
-        ...
+class AiControl(Protocol):
+    """The human controls the AI of the session (07 §7.6)."""
 
     def resume(self) -> None:
         """*AI: Resume*: the AI may act again."""
@@ -104,7 +96,7 @@ class Summoning(Protocol):
         ...
 
 
-class CopilotSide(Summoning, Protocol):
+class CopilotSide(AiControl, Protocol):
     """What a view needs from the co-pilot: activity line, cursor, interrupt."""
 
     @property
@@ -202,7 +194,7 @@ class ActionContext(Protocol):
         ...
 
     @property
-    def copilot(self) -> Summoning:
+    def copilot(self) -> AiControl:
         """The AI of the session."""
         ...
 
@@ -221,5 +213,5 @@ class ScreenContext:
     view: Navigation
     actions: Sequence["TuiAction"]
     proposals: ProposalAccess
-    copilot: Summoning
+    copilot: AiControl
     undo: UndoAccess

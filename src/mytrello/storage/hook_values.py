@@ -1,14 +1,15 @@
-"""The `hooks` section of `.board.yaml` (D-57)."""
+"""The `hooks` section of `.board.yaml` (D-57, D-58)."""
 
 from typing import Any
 
 from mytrello.domain.errors import InvalidValueError
-from mytrello.domain.hooks import Hooks, MoveHook, TimerHook
+from mytrello.domain.hooks import AskHook, Hooks, MoveHook, TimerHook
 from mytrello.storage.values import read_int, read_mapping, read_text
 
 HOOKS = "hooks"
 MOVE = "move"
 EVERY = "every"
+ASK = "ask"
 RUN = "run"
 
 
@@ -17,7 +18,8 @@ def read_hooks(value: Any) -> Hooks:
     section = read_mapping(value, HOOKS)
     moves = tuple(_move(item) for item in _items(section.get(MOVE), MOVE))
     timers = tuple(_timer(item) for item in _items(section.get(EVERY), EVERY))
-    return Hooks(moves, timers)
+    asks = tuple(_ask(item) for item in _items(section.get(ASK), ASK))
+    return Hooks(moves, timers, asks)
 
 
 def _items(value: Any, name: str) -> list[Any]:
@@ -37,6 +39,10 @@ def _timer(item: Any) -> TimerHook:
     if minutes < 1:
         raise InvalidValueError(f"{HOOKS}.{EVERY}.minutes must be at least 1")
     return TimerHook(minutes, _text(item, RUN))
+
+
+def _ask(item: Any) -> AskHook:
+    return AskHook(_text(item, RUN))
 
 
 def _text(item: Any, key: str) -> str:
