@@ -207,5 +207,6 @@ All editing happens inside the TUI.
   soft wrap, Ctrl+S save, Esc cancel (asks if changed).
 - **Worklog comments** (*Comment*, *Comment to AI*): the same editor, but small (10 lines) and docked
   at the bottom over the command panel; the view above stays visible and undimmed, so the human
-  sees the card and the latest worklog entries while writing (D-59).
+  sees the card and the latest worklog entries while writing. Ctrl+Enter saves (Windows Terminal
+  sends it as Ctrl+J, bound too), Esc cancels (D-59).
 - Shortcuts of the board/card view are inactive while an overlay has focus.

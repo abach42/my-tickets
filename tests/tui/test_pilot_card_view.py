@@ -57,7 +57,7 @@ async def test_c_adds_a_comment(board: Board, root: Path) -> None:
     async with running_ui(root) as ui:
         await ui.press("enter", "c")
         await ui.type("Looked at it")
-        await ui.press("ctrl+s")
+        await ui.press("ctrl+enter")
         page = ui.page()
 
     entry = board.card("Task").worklog.entries[0]
@@ -73,7 +73,7 @@ async def test_question_mark_comments_to_the_ai_and_links_to_its_last_answer(
     async with running_ui(root) as ui:
         await ui.press("enter", "question_mark")
         await ui.type("The first one")
-        await ui.press("ctrl+s")
+        await ui.press("ctrl+enter")
 
     entries = board.card("Task").worklog.entries
     assert (entries[2].type, entries[2].state, entries[2].re) == (

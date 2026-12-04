@@ -17,15 +17,18 @@ LANGUAGE = "markdown"
 DISCARD_QUESTION = "Discard your changes?"
 
 
-class EditorOverlay(ModalScreen[str | None]):
-    """Ctrl+S saves, Esc cancels and asks first if the text was changed."""
+class TextEditorOverlay(ModalScreen[str | None]):
+    """Template: a Markdown text area; Esc cancels and asks first if the text changed.
+
+    Subclasses bind the save key and name the frame (its size comes from the CSS).
+    """
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("ctrl+s", "save", "Save", priority=True),
         Binding("escape", "cancel", "Cancel", priority=True),
     ]
 
     FRAME_ID = EDITOR_ID
+    HINT = ""
 
     def __init__(self, prompt: str, value: str) -> None:
         super().__init__()
@@ -37,7 +40,7 @@ class EditorOverlay(ModalScreen[str | None]):
         with Vertical(id=self.FRAME_ID):
             yield Label(self._prompt)
             yield TextArea(self._value, language=LANGUAGE, soft_wrap=True)
-            yield Label("Ctrl+S save · Esc cancel", classes=HINT_CLASS)
+            yield Label(self.HINT, classes=HINT_CLASS)
 
     def on_mount(self) -> None:
         """Start typing right away."""
@@ -58,10 +61,26 @@ class EditorOverlay(ModalScreen[str | None]):
         self.dismiss(None)
 
 
-class CommentEditorOverlay(EditorOverlay):
+class EditorOverlay(TextEditorOverlay):
+    """The full-screen editor (descriptions, lane meanings); Ctrl+S saves."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("ctrl+s", "save", "Save", priority=True),
+    ]
+
+    HINT = "Ctrl+S save · Esc cancel"
+
+
+class CommentEditorOverlay(TextEditorOverlay):
     """A small editor docked at the bottom, over the command panel (D-59).
 
     The card and its worklog stay visible above it while the human writes.
+    Ctrl+Enter saves; Windows Terminal sends it as Ctrl+J.
     """
 
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("ctrl+enter,ctrl+j", "save", "Save", priority=True),
+    ]
+
     FRAME_ID = COMMENT_EDITOR_ID
+    HINT = "Ctrl+Enter save · Esc cancel"

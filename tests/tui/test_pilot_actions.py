@@ -125,7 +125,7 @@ async def test_question_mark_on_the_board_comments_to_the_ai_on_the_selected_car
     async with running_ui(root) as ui:
         await ui.press("question_mark")
         await ui.type("Why does it fail")
-        await ui.press("ctrl+s")
+        await ui.press("ctrl+enter")
         [launch] = ui.launcher.launched
 
     [entry] = board.card("Fix login").worklog.entries
@@ -139,7 +139,7 @@ async def test_a_comment_to_the_ai_ends_the_pause(board: Board, root: Path) -> N
         ui.session.bridge.pause()
         await ui.press("question_mark")
         await ui.type("Go on")
-        await ui.press("ctrl+s")
+        await ui.press("ctrl+j")
         is_paused = ui.session.bridge.is_paused()
 
     assert not is_paused
