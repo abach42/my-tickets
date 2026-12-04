@@ -13,6 +13,7 @@ from mytrello.domain.settings import (
     LabelColor,
     parse_color,
 )
+from mytrello.storage.hook_values import HOOKS, read_hooks
 from mytrello.storage.values import (
     block_text,
     flow_list,
@@ -97,6 +98,7 @@ class BoardDocument:
                 view.get(MIN_COLUMN_WIDTH, DEFAULT_MIN_COLUMN_WIDTH), MIN_COLUMN_WIDTH
             ),
             collapsed=read_names(view.get(COLLAPSED, list(DEFAULT_COLLAPSED))),
+            hooks=read_hooks(self._data.get(HOOKS)),
         )
 
     def _labels(self) -> Any:

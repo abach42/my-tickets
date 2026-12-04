@@ -4,7 +4,7 @@ import html
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from textual.pilot import Pilot
@@ -15,6 +15,7 @@ from helpers import (
     FixedClock,
     FixedStopwatch,
     FixedTicker,
+    RecordingLauncher,
     RecordingOpener,
     SequenceIds,
 )
@@ -42,6 +43,7 @@ class Ui:
         self.board: Board = session.board
         self.opener = RecordingOpener()
         self.stopwatch = FixedStopwatch()
+        self.launcher = RecordingLauncher()
 
     async def press(self, *keys: str) -> None:
         for key in keys:
@@ -107,8 +109,16 @@ def _key_of(char: str) -> str:
     return names.get(char, char)
 
 
-def _test_session(root: Path) -> tuple[UiSession, RecordingOpener, FixedStopwatch]:
+@dataclass(frozen=True)
+class _Doubles:
+    opener: RecordingOpener
+    stopwatch: FixedStopwatch
+    launcher: RecordingLauncher
+
+
+def _test_session(root: Path) -> tuple[UiSession, _Doubles]:
     report = CollectedProblems()
+    launcher = RecordingLauncher()
     opener = RecordingOpener()
     ports = Ports(
         report=report,
@@ -116,25 +126,27 @@ def _test_session(root: Path) -> tuple[UiSession, RecordingOpener, FixedStopwatc
         clock=FixedClock(),
         ids=SequenceIds(),
         ticker=FixedTicker(),
+        launcher=launcher,
     )
     stopwatch = FixedStopwatch()
     session = replace(ui_session(root, ports, report), stopwatch=stopwatch)
-    return session, opener, stopwatch
+    return session, _Doubles(opener, stopwatch, launcher)
 
 
 @asynccontextmanager
 async def running_ui(
     root: Path, size: tuple[int, int] = (WIDTH, HEIGHT)
 ) -> AsyncIterator[Ui]:
-    session, opener, stopwatch = _test_session(root)
+    session, doubles = _test_session(root)
     session.bridge.open(4711)
     app = MytrelloApp(session)
     try:
         async with app.run_test(size=size) as pilot:
             await pilot.pause()
             ui = Ui(app, pilot, session)
-            ui.opener = opener
-            ui.stopwatch = stopwatch
+            ui.opener = doubles.opener
+            ui.stopwatch = doubles.stopwatch
+            ui.launcher = doubles.launcher
             yield ui
     finally:
         session.bridge.close()

@@ -46,7 +46,7 @@ Status: **draft 1.0**. Items marked **[OPEN]** need a decision; all of them are 
   file system access means read and write rights.
 - No mouse-driven drag and drop, no graphical window, no web frontend.
 - No attachments, checklists, due dates, reminders, follow-up dates.
-- No network access of any kind.
+- No network access of any kind in mt itself; hooks may start the user's own commands (01 §1.6, D-57).
 
 ## Glossary
 

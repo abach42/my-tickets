@@ -2,12 +2,14 @@
 
 import os
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import override
 
 from textual.app import App
 
 from mytrello.core.board import Board
+from mytrello.core.hooks import TimerHooks
 from mytrello.domain.timestamp import Clock
 from mytrello.session.bridge import SessionBridge
 from mytrello.session.heartbeat import HEARTBEAT_SECONDS
@@ -29,6 +31,7 @@ from mytrello.wiring import (
     Ports,
     open_board,
     session_bridge,
+    timer_hooks,
     trash_store,
     undo_store,
 )
@@ -36,6 +39,7 @@ from mytrello.wiring import (
 POLL_SECONDS = 1.0
 SCREEN_SECONDS = 0.2
 PLAYER_SECONDS = 0.1
+SECONDS_PER_MINUTE = 60
 CSS = """
 BoardCanvas { height: 1fr; }
 PageCanvas { height: 1fr; }
@@ -68,6 +72,7 @@ class UiSession:
     bridge: SessionBridge
     undo: UndoStore
     trash: UndoStore
+    timers: TimerHooks
     clock: Clock
     stopwatch: Stopwatch = field(default_factory=MonotonicStopwatch)
 
@@ -137,6 +142,16 @@ class MytrelloApp(App[None]):
         self.set_interval(HEARTBEAT_SECONDS, session.bridge.beat)
         self.set_interval(SCREEN_SECONDS, self._publisher.publish)
         self.set_interval(PLAYER_SECONDS, self.player.tick)
+        self._start_timer_hooks()
+
+    def _start_timer_hooks(self) -> None:
+        """Periodic hooks of `.board.yaml` run now and then every few minutes."""
+        timers = self._session.timers
+        for hook in timers.timers():
+            timers.fire(hook)
+            self.set_interval(
+                hook.minutes * SECONDS_PER_MINUTE, partial(timers.fire, hook)
+            )
 
     def _board_screen(self) -> BoardScreen:
         session = self._session
@@ -171,7 +186,8 @@ def ui_session(root: Path, ports: Ports, report: CollectedProblems) -> UiSession
     watcher = BoardWatcher(root, (*bridge.watched_files, undo.watched_file))
     board = open_board(root, ports)
     trash = trash_store(root, ports)
-    return UiSession(board, report, watcher, bridge, undo, trash, ports.clock)
+    timers = timer_hooks(root, ports)
+    return UiSession(board, report, watcher, bridge, undo, trash, timers, ports.clock)
 
 
 def run_ui(root: Path) -> None:

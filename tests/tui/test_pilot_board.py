@@ -150,3 +150,13 @@ async def test_q_quits(root: Path) -> None:
         is_running = ui.app.is_running
 
     assert not is_running
+
+
+@pytest.mark.usefixtures("board")
+async def test_timer_hooks_run_when_the_tui_starts(root: Path) -> None:
+    with (root / ".board.yaml").open("a", encoding="utf-8") as board_file:
+        board_file.write("hooks:\n  every:\n    - {minutes: 15, run: flow sync}\n")
+    async with running_ui(root) as ui:
+        launched = ui.launcher.launched
+
+    assert [launch.command for launch in launched] == ["flow sync"]

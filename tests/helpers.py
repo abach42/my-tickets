@@ -6,6 +6,7 @@ from pathlib import Path
 
 from mytrello.core.board import Board
 from mytrello.core.events import WriteEvent
+from mytrello.core.hooks import Launch
 from mytrello.core.pipeline import FileOpener, Problem, ProblemReport
 from mytrello.core.registry import Arguments, ArgumentValue
 from mytrello.domain.actor import Actor
@@ -79,6 +80,14 @@ class RecordingReport(ProblemReport):
 
     def show(self, problems: Sequence[Problem]) -> None:
         self.shown.extend(problems)
+
+
+class RecordingLauncher:
+    def __init__(self) -> None:
+        self.launched: list[Launch] = []
+
+    def launch(self, launch: Launch) -> None:
+        self.launched.append(launch)
 
 
 class RecordingOpener(FileOpener):

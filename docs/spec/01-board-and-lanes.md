@@ -89,9 +89,30 @@ labels:                              # freely configurable labels, see 02-card.m
 view:
   min_column_width: 20               # lanes share the width but never get narrower, see 05
   collapsed: [Done]                  # lanes shown as narrow strips (default: Done)
+hooks:                               # optional, D-57
+  move:                              # started when a card moves from one lane to another
+    - from: Backlog
+      to: In Progress
+      run: flow start                # any shell command line
+  every:                             # started when `mt ui` starts, then every n minutes
+    - minutes: 15
+      run: flow sync
 ```
 
 Unknown keys are preserved untouched.
+
+### Hooks
+
+mt itself never talks to other systems; hooks let the user connect it to them.
+
+- A **move hook** starts when a write moves a card from lane `from` to lane `to` — from any surface
+  and any actor (TUI, `mt move`, `mt act`, an accepted proposal). The environment carries
+  `MT_BOARD`, `MT_CARD_ID`, `MT_CARD_TITLE`, `MT_FROM`, `MT_TO`.
+- A **timer hook** starts when `mt ui` starts and then every `minutes` while it runs (`MT_BOARD`
+  only). Without a running TUI nothing periodic happens.
+- Hooks run through the shell in the background; mt does not wait for them. Their output is
+  appended to `.mt/hooks.log`. A hook that wants to report back writes to the board with `mt`.
+- An invalid `hooks` section makes the board settings invalid; `mt check` reports it.
 
 ## 1.7 Finding the board
 

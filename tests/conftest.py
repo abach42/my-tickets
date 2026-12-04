@@ -4,7 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from helpers import FixedClock, RecordingOpener, RecordingReport, SequenceIds
+from helpers import (
+    FixedClock,
+    RecordingLauncher,
+    RecordingOpener,
+    RecordingReport,
+    SequenceIds,
+)
 from mytrello.core.board import Board
 from mytrello.core.registry import Arguments
 from mytrello.domain.actor import Actor
@@ -28,7 +34,16 @@ def opener() -> RecordingOpener:
 
 @pytest.fixture
 def ports(clock: FixedClock, report: RecordingReport, opener: RecordingOpener) -> Ports:
-    return Ports(report=report, opener=opener, clock=clock, ids=SequenceIds())
+    launcher = RecordingLauncher()
+    return Ports(
+        report=report, opener=opener, clock=clock, ids=SequenceIds(), launcher=launcher
+    )
+
+
+@pytest.fixture
+def launcher(ports: Ports) -> RecordingLauncher:
+    assert isinstance(ports.launcher, RecordingLauncher)
+    return ports.launcher
 
 
 @pytest.fixture

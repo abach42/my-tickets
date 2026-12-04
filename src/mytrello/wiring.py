@@ -2,7 +2,9 @@
 
 import os
 import random
+import subprocess
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import override
 
@@ -11,6 +13,7 @@ from mytrello.core.board import Board
 from mytrello.core.cards import CardRepository
 from mytrello.core.catalog import build_registry
 from mytrello.core.events import WriteNotifier
+from mytrello.core.hooks import Launch, Launcher, MoveHooks, TimerHooks
 from mytrello.core.pipeline import (
     ActorCheck,
     FileOpener,
@@ -35,6 +38,8 @@ from mytrello.undo.policy import AiWrites, HumanCardDeletions
 from mytrello.undo.store import UndoStore
 
 INIT_COMMAND = "Board: Init"
+LOG_ENCODING = "utf-8"
+NO_WINDOW = "CREATE_NO_WINDOW"
 
 
 class SystemFileOpener(FileOpener):
@@ -43,6 +48,27 @@ class SystemFileOpener(FileOpener):
     @override
     def open(self, path: Path) -> None:
         os.startfile(path)  # type: ignore[attr-defined,unused-ignore]
+
+
+class ProcessLauncher(Launcher):
+    """Starts a hook through the shell in the background; output appended to its log."""
+
+    @override
+    def launch(self, launch: Launch) -> None:
+        launch.log.parent.mkdir(parents=True, exist_ok=True)
+        with launch.log.open("a", encoding=LOG_ENCODING) as log:
+            log.write(f"--- {datetime.now():%Y-%m-%d %H:%M:%S} {launch.command}\n")
+            log.flush()
+            # The shell runs the user's own command line from `.board.yaml`.
+            subprocess.Popen(
+                launch.command,
+                shell=True,
+                env={**os.environ, **launch.environment},
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                creationflags=getattr(subprocess, NO_WINDOW, 0),
+            )
 
 
 @dataclass(frozen=True)
@@ -54,6 +80,7 @@ class Ports:
     clock: Clock = field(default_factory=SystemClock)
     ids: IdGenerator = field(default_factory=lambda: RandomIdGenerator(random.Random()))
     ticker: Ticker = field(default_factory=SystemTicker)
+    launcher: Launcher = field(default_factory=ProcessLauncher)
 
 
 def board_at(root: Path, ports: Ports) -> Board:
@@ -71,7 +98,9 @@ def board_at(root: Path, ports: Ports) -> Board:
         report=ports.report,
         opener=ports.opener,
     )
-    return Board(services, build_registry())
+    facade = Board(services, build_registry())
+    facade.subscribe(MoveHooks(board, ports.launcher))
+    return facade
 
 
 def open_board(root: Path, ports: Ports) -> Board:
@@ -88,6 +117,12 @@ def session_bridge(root: Path, ports: Ports) -> SessionBridge:
     """The co-pilot session bridge of the board at `root` (07 §7.2)."""
     files = SessionFiles(BoardLayout(root).tool_directory, RuamelDocumentStore())
     return SessionBridge(files, ports.ticker)
+
+
+def timer_hooks(root: Path, ports: Ports) -> TimerHooks:
+    """The periodic hooks of the board at `root`, started by the TUI (D-57)."""
+    board = BoardRepository(BoardLayout(root), RuamelDocumentStore())
+    return TimerHooks(board, ports.launcher)
 
 
 def undo_store(root: Path, ports: Ports) -> UndoStore:

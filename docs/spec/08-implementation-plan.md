@@ -331,3 +331,10 @@ trailing line break; `session/documents._value` now strips it like every other t
   `wiring.trash_store`, `core.pipeline.Snapshotters` (Composite), `tui/restore_action.py`
   (*Card: Restore deleted…*, injected into `board_actions(registry, collectors, trash)`),
   `UiSession.trash`. Tests: `tests/undo/test_trash.py`, `tests/tui/test_pilot_restore.py`.
+- 2026-12-04: card view stayed black until the first redraw (`PageCanvas.on_resize` now refreshes);
+  pilot tests can check the drawn terminal with `Ui.drawn()`.
+- 2026-12-04, D-57: hooks. `domain/hooks.py` (`CardMove`, `MoveHook`, `TimerHook`, `Hooks`),
+  `storage/hook_values.py`, `BoardSettings.hooks`, `Changeset.record_move` (set in `stage_move`),
+  `WriteEvent.move`, `core/hooks.py` (`Launch`, `Launcher`, `MoveHooks`, `TimerHooks`),
+  `wiring.ProcessLauncher`, `Ports.launcher`, `wiring.timer_hooks`, `UiSession.timers`. Tests:
+  `tests/core/test_hooks.py`; helpers `RecordingLauncher`, `launcher` fixture, `Ui.launcher`.

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from mytrello.domain.errors import InvalidValueError
+from mytrello.domain.hooks import Hooks
 from mytrello.domain.lane import DONE
 from mytrello.domain.names import name_key
 
@@ -51,6 +52,7 @@ class BoardSettings:
     labels: dict[str, LabelColor] = field(default_factory=dict)
     min_column_width: int = DEFAULT_MIN_COLUMN_WIDTH
     collapsed: tuple[str, ...] = DEFAULT_COLLAPSED
+    hooks: Hooks = Hooks()
 
     def color_of(self, label: str) -> LabelColor:
         """Color of a label; undefined labels are gray."""

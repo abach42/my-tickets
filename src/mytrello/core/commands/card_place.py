@@ -12,6 +12,7 @@ from mytrello.core.pipeline import WriteCommand, WriteContext
 from mytrello.core.staging import CardStager
 from mytrello.domain.card import Card
 from mytrello.domain.errors import NotAllowedError
+from mytrello.domain.hooks import CardMove
 from mytrello.domain.lane import Side
 from mytrello.domain.names import Title, name_key, validate_title
 from mytrello.domain.ranking import placed_rank
@@ -148,4 +149,6 @@ def stage_move(context: WriteContext, request: MoveRequest, is_at_top: bool) -> 
     target = lane.directory / card.path.name
     context.changes.add(MovePath(card.path, target))
     CardStager(context).stage(request.document, card, target)
+    move = CardMove(str(card.id), card.title, card.lane, lane.name)
+    context.changes.record_move(move)
     context.changes.describe(f"{card.id} moved {card.lane} -> {lane.name}")
