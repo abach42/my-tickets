@@ -1,8 +1,10 @@
 """flow: the incc workflow steps on the mt board, started by mt hooks or by hand."""
 
 import argparse
+import io
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from mytrello.core.discovery import locate_board
@@ -20,11 +22,14 @@ from flow.steps import Ticket
 ID_VARIABLE = "MT_CARD_ID"
 FAILURES = (FlowError, MytrelloError, OSError)
 
+Step = Callable[[FlowBoard, argparse.Namespace], None]
+
 
 def main() -> int:
     """Run one step; errors go to stderr (the hook log) and, if possible, the card."""
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     arguments = _parser().parse_args()
     board = FlowBoard.at(locate_board(arguments.board, os.environ, Path.cwd()))
     try:
@@ -137,7 +142,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="flow", description=__doc__)
     parser.add_argument("--board", help="board root (default: MT_BOARD, then like mt)")
     sub = parser.add_subparsers(dest="name", required=True)
-    hooks = (
+    hooks: tuple[tuple[str, Step, str], ...] = (
         ("start", _start, "Jira -> In Arbeit (Hook Backlog -> In Progress)"),
         ("handover", _handover, "MR + Jira an den Kollegen der letzten Notiz (Hook Review -> Done)"),
     )
@@ -154,10 +159,11 @@ def _parser() -> argparse.ArgumentParser:
     show = sub.add_parser("mr-show", help="MR anzeigen: Titel, Link, Beschreibung")
     show.add_argument("mr", help="!455, 455 oder Jira-Key")
     show.set_defaults(step=_mr_show, key=None)
-    for name, step, help_text in (
+    mr_writes: tuple[tuple[str, Step, str], ...] = (
         ("mr-describe", _mr_describe, "MR-Beschreibung ersetzen"),
         ("mr-comment", _mr_comment, "Kommentar an den MR"),
-    ):
+    )
+    for name, step, help_text in mr_writes:
         command = sub.add_parser(name, help=help_text)
         command.add_argument("mr", help="!455, 455 oder Jira-Key")
         command.add_argument("-t", "--text")
