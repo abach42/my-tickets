@@ -1,4 +1,4 @@
-lanes: [Wanted, Backlog, In Progress, Open Sessions, Review, Done, Pending]
+lanes: [Wanted, Backlog, In Progress, Review, Done, Pending]
 view:
   min_column_width: 20
 labels:
