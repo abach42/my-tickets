@@ -18,8 +18,7 @@ SPRINT_TODO_JQL = (
 )
 JIRA_BROWSE = "https://iatjira/browse/"
 
-GITLAB_API = "http://iatgit/api/v4"
-GITLAB_PROJECT = 200
+GITLAB_REPO = "http://iatgit/IAT/ncap-calculator"
 
 JIRA_LABEL = "jira"
 TYPE_COLORS = {"BUG": "red", "FEATURE": "green", "HOTFIX": "purple"}
@@ -32,7 +31,7 @@ class Colleague:
 
     name: str
     jira: str
-    gitlab: int
+    gitlab: str
 
     def is_named_in(self, text: str) -> bool:
         """Whether the text names the colleague (first name, full name, Jira user)."""
@@ -43,9 +42,9 @@ class Colleague:
 
 
 COLLEAGUES = (
-    Colleague("Gregor Buchwitz", "buchwitz", 72),
-    Colleague("Simon Schneider", "schneider", 13),
-    Colleague("Tim Geppert", "geppert", 51),
+    Colleague("Gregor Buchwitz", "buchwitz", "buchwitz"),
+    Colleague("Simon Schneider", "schneider", "SimonSchneider"),
+    Colleague("Tim Geppert", "geppert", "TimGeppert"),
 )
 
 

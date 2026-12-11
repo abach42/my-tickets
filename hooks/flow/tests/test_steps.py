@@ -39,12 +39,12 @@ class FakeJira:
 class FakeGitLab:
     def __init__(self, mr: dict[str, Any] | None) -> None:
         self.mr = mr
-        self.handed: list[int] = []
+        self.handed: list[str] = []
 
     def find_mr(self, key: str) -> dict[str, Any] | None:
         return self.mr
 
-    def hand_over(self, mr: dict[str, Any], reviewer: int) -> None:
+    def hand_over(self, mr: dict[str, Any], reviewer: str) -> None:
         self.handed.append(reviewer)
 
 
@@ -93,7 +93,7 @@ def test_handover_goes_to_the_colleague_of_the_last_note(board: FlowBoard) -> No
 
     steps.hand_over(board, jira, gitlab, ticket)
 
-    assert gitlab.handed == [13]
+    assert gitlab.handed == ["SimonSchneider"]
     assert ("transition", "INCA-1", "To Merge") in jira.calls
     assert ("assign", "INCA-1", "schneider") in jira.calls
     assert notes(board, "INCA-1 Fix login")[-1] == (

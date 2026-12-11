@@ -44,7 +44,9 @@ Board: `--board`, sonst `MT_BOARD`, sonst wie `mt` (aktuelles Verzeichnis aufwä
 
 - Jira: über die `jira`-CLI (`D:\projects\libraries\interfaces\jira`, `~\.jira-credential.xml`).
   flow ruft `jira.py` direkt mit Python auf, nicht `jira.cmd` (cmd.exe zerlegt URLs an `&`).
-- GitLab: `GITLAB_TOKEN` (Umgebung oder Benutzer-Registry).
+- GitLab: über die `glab`-CLI (`glab mr …`, Projekt `IAT/ncap-calculator`); angemeldet an iatgit
+  (`glab auth status`), Token aus `GITLAB_TOKEN`. Reviewer werden per GitLab-Benutzername gesetzt
+  (`flow/config.py`).
 - Kein Trello mehr.
 
 ## Installation
