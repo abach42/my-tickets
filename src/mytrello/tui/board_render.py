@@ -26,6 +26,8 @@ CARD_GAP = 1
 HEADER_STYLE = "bold"
 SELECTED_HEADER_STYLE = "bold reverse"
 STRIP_STYLE = "dim"
+LINE_STYLE = "grey35"
+TEXT_STYLE = "grey85"
 
 
 @dataclass(frozen=True)
@@ -169,17 +171,17 @@ class _Painter:
     def top_border(self, window: LaneWindow) -> Text:
         """Top border with the lane headers."""
         corners = ["┌", *["┬"] * (len(window.columns) - 1)]
-        line = Text()
+        line = Text(style=TEXT_STYLE)
         for corner, column in zip(corners, window.columns, strict=True):
-            line.append(corner)
+            line.append(corner, LINE_STYLE)
             line.append_text(self.header(column))
-        line.append("┐")
+        line.append("┐", LINE_STYLE)
         return line
 
     def header(self, column: Column) -> Text:
         """`Lane (count)` followed by the border; a plain border for strips."""
         if column.is_collapsed:
-            return Text("─" * column.width)
+            return Text("─" * column.width, LINE_STYLE)
         view = self.snapshot.lanes[column.lane]
         style = HEADER_STYLE
         if column.lane == self.selected:
@@ -187,7 +189,7 @@ class _Painter:
         title = f"{view.lane.name} ({filtered_count(view, self.state)})"
         header = Text.assemble(" ", (title, style), " ")
         header.truncate(column.width)
-        header.append("─" * (column.width - header.cell_len))
+        header.append("─" * (column.width - header.cell_len), LINE_STYLE)
         return header
 
 
@@ -197,10 +199,11 @@ def _strip_lines(view: LaneView, state: ViewState) -> list[Text]:
 
 
 def _row(cells: Sequence[Text]) -> Text:
-    line = Text("│")
+    line = Text(style=TEXT_STYLE)
+    line.append("│", LINE_STYLE)
     for cell in cells:
         line.append_text(cell)
-        line.append("│")
+        line.append("│", LINE_STYLE)
     return line
 
 
@@ -213,4 +216,4 @@ def _bottom_border(window: LaneWindow) -> Text:
     if window.hidden_right:
         marker = f"{window.hidden_right} ▶"
         line = line[: -1 - len(marker)] + marker + line[-1:]
-    return Text(line)
+    return Text(line, LINE_STYLE)
